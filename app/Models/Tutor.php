@@ -13,8 +13,15 @@ class Tutor extends Model
     protected $fillable = [
         'tut_id_equ',
         'tut_id_usu',
+        'tut_es_externo',
+        'tut_formacion_especialidad',
         'tut_status',
         'tut_id_usu_created',
+    ];
+
+    protected $casts = [
+        'tut_es_externo' => 'boolean',
+        'tut_status'     => 'boolean',
     ];
 
     public function usuario()

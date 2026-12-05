@@ -578,23 +578,17 @@
                                         }}
                                     </div>
                                     <div>
-                                        <div class="fw-bold">
-                                            {{
-                                                tutor.usuario?.usu_primer_nombre
-                                            }}
-                                            {{
-                                                tutor.usuario
-                                                    ?.usu_primer_apellido
-                                            }}
-                                        </div>
-                                        <div
-                                            class="small"
-                                            style="color: var(--text-muted)"
-                                        >
-                                            C.I.
-                                            {{ tutor.usuario?.usu_cedula }} —
-                                            Profesor de Proyecto
-                                        </div>
+                                            <div class="fw-bold d-flex align-items-center gap-2 flex-wrap">
+                                                <span>
+                                                    {{ tutor.usuario?.usu_primer_nombre }}
+                                                    {{ tutor.usuario?.usu_primer_apellido }}
+                                                </span>
+                                                <span v-if="tutor.tut_es_externo" class="badge bg-info-subtle text-info-emphasis border" style="font-size: 0.7rem;">Tutor Externo</span>
+                                            </div>
+                                            <div class="small" style="color: var(--text-muted)">
+                                                C.I. {{ tutor.usuario?.usu_cedula }} —
+                                                {{ tutor.tut_es_externo ? (tutor.tut_formacion_especialidad || tutor.usuario?.usu_formacion_profesional || 'Especialista Externo') : 'Profesor de Proyecto' }}
+                                            </div>
                                     </div>
                                 </div>
                             </div>
@@ -611,30 +605,70 @@
                                 No hay tutor asignado
                             </div>
 
-                            <!-- Formulario -->
+                            <!-- Formulario (Cédula primero + soporte externo) -->
                             <div v-if="mostrarFormTutor">
-                                <label class="form-label small fw-bold"
-                                    >Selecciona el tutor</label
-                                >
-                                <div class="mb-3">
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Cédula del Tutor *</label>
+                                    <div class="input-group input-group-sm">
+                                        <input
+                                            v-model="formTutor.tut_cedula"
+                                            type="text"
+                                            class="form-control"
+                                            placeholder="Ingresa la cédula (Ej: 12345678)"
+                                            @blur="buscarTutorPorCedula"
+                                        />
+                                        <button type="button" class="btn btn-outline-secondary" @click="buscarTutorPorCedula">
+                                            <i class="bi bi-search me-1"></i>Buscar
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div v-if="tutorBuscadoEstado === 'interno'" class="alert alert-success py-2 px-3 small mb-3">
+                                    <i class="bi bi-check-circle-fill me-1"></i>
+                                    <strong>Docente Institucional encontrado:</strong> {{ tutorEncontradoNombre }}
+                                </div>
+
+                                <div v-else-if="tutorBuscadoEstado === 'externo'" class="p-2 px-3 mb-3 rounded border bg-light small">
+                                    <div class="fw-bold text-primary mb-2">
+                                        <i class="bi bi-person-plus-fill me-1"></i>
+                                        {{ tutorEncontradoNombre ? `Persona encontrada (${tutorEncontradoNombre}) — Completa su perfil externo:` : 'Tutor Externo / No registrado en el sistema' }}
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">Nombre *</label>
+                                            <input v-model="formTutor.tut_nombre" type="text" class="form-control form-control-sm" placeholder="Nombre *" />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">Apellido *</label>
+                                            <input v-model="formTutor.tut_apellido" type="text" class="form-control form-control-sm" placeholder="Apellido *" />
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-semibold mb-1">Formación / Especialidad / Perfil Profesional *</label>
+                                            <input v-model="formTutor.tut_formacion_especialidad" type="text" class="form-control form-control-sm" placeholder="Ej. Ing. en Informática / Especialista en Redes" />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                                            <input v-model="formTutor.tut_telefono" type="text" class="form-control form-control-sm" placeholder="0412-..." />
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold mb-1">Correo Electrónico</label>
+                                            <input v-model="formTutor.tut_email" type="email" class="form-control form-control-sm" placeholder="correo@..." />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div v-else class="mb-3">
+                                    <label class="form-label small fw-semibold text-muted">O selecciona un docente del PNF:</label>
                                     <SelectBuscable
-                                        v-model="formTutor.tut_id_usu"
+                                        v-model="selectedProfTutorId"
                                         :options="opcionesProfesoresTutor"
                                         size="sm"
                                         placeholder="— Seleccionar profesor —"
                                         search-placeholder="Buscar profesor..."
+                                        @update:modelValue="onSeleccionarProfesorTutor"
                                     />
                                 </div>
-                                <p
-                                    class="small mb-3"
-                                    style="color: var(--text-muted)"
-                                >
-                                    <i class="bi bi-info-circle me-1"></i>
-                                    Solo se muestran los profesores del PNF
-                                    Informática registrados en el sistema.
-                                    Cuando se integre el SOGAC, esta lista se
-                                    completará automáticamente.
-                                </p>
+
                                 <div class="d-flex gap-2">
                                     <button
                                         class="btn btn-sm btn-danger fw-bold"
@@ -813,7 +847,53 @@ const iniciales = computed(() => {
     );
 });
 const mostrarFormTutor = ref(false);
-const formTutor = ref({ tut_id_usu: props.tutor?.tut_id_usu ?? "" });
+const selectedProfTutorId = ref(props.tutor?.tut_id_usu ?? "");
+const tutorBuscadoEstado = ref(""); // '' | 'interno' | 'externo'
+const tutorEncontradoNombre = ref("");
+const formTutor = ref({
+    tut_cedula: props.tutor?.usuario?.usu_cedula ?? "",
+    tut_nombre: "",
+    tut_apellido: "",
+    tut_telefono: "",
+    tut_email: "",
+    tut_formacion_especialidad: props.tutor?.tut_formacion_especialidad ?? "",
+});
+
+const buscarTutorPorCedula = async () => {
+    const ced = String(formTutor.value.tut_cedula || "").trim();
+    if (!ced) {
+        tutorBuscadoEstado.value = "";
+        tutorEncontradoNombre.value = "";
+        return;
+    }
+    try {
+        const res = await window.axios.get(`/api/personas/buscar-cedula/${encodeURIComponent(ced)}`);
+        if (res.data?.encontrado && res.data.usuario) {
+            const u = res.data.usuario;
+            tutorEncontradoNombre.value = `${u.usu_primer_nombre || ""} ${u.usu_primer_apellido || ""}`.trim();
+            formTutor.value.tut_nombre = u.usu_primer_nombre || "";
+            formTutor.value.tut_apellido = u.usu_primer_apellido || "";
+            formTutor.value.tut_telefono = u.usu_telefono || "";
+            formTutor.value.tut_email = u.usu_email || "";
+            formTutor.value.tut_formacion_especialidad = u.usu_formacion_profesional || "";
+            tutorBuscadoEstado.value = u.es_profesor ? "interno" : "externo";
+        } else {
+            tutorEncontradoNombre.value = "";
+            tutorBuscadoEstado.value = "externo";
+        }
+    } catch {
+        tutorBuscadoEstado.value = "externo";
+    }
+};
+
+const onSeleccionarProfesorTutor = (usuId) => {
+    const prof = (props.profesoresDisponibles || []).find((p) => String(p.usu_id) === String(usuId));
+    if (prof) {
+        formTutor.value.tut_cedula = prof.usu_cedula;
+        tutorEncontradoNombre.value = `${prof.usu_primer_nombre} ${prof.usu_primer_apellido}`;
+        tutorBuscadoEstado.value = "interno";
+    }
+};
 
 const guardarTutor = () => {
     router.post("/lider/tutor", formTutor.value, {

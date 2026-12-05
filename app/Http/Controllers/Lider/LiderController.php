@@ -462,6 +462,7 @@ class LiderController extends Controller
             'rco_id'           => $resp->rco_id,
             'rco_nombre'       => trim(($resp->usuario->usu_primer_nombre ?? '') . ' ' . ($resp->usuario->usu_primer_apellido ?? '')),
             'rco_cedula'       => $resp->usuario?->usu_cedula,
+            'rco_rif'          => $resp->usuario?->usu_rif,
             'rco_cargo'        => \App\Models\PersonaCargo::where('pca_id_usu', $resp->rco_id_usu)
                                     ->where('pca_status', true)->latest('pca_id')->value('pca_cargo'),
             'rco_telefono'     => $resp->usuario?->usu_telefono,
@@ -470,20 +471,25 @@ class LiderController extends Controller
         ] : null;
 
         return Inertia::render('Lider/MiProyecto', [
-            'equipo'            => $equipo,
-            'responsable'       => $responsable,
-            'comunidades'       => \App\Models\Comunidad::where('com_status', true)
-                                    ->with([
-                                        'tipoOrganizacion',
-                                        'proyectos.equipo.seccion',
-                                        'proyectos.equipo.trayecto',
-                                        'proyectos.equipo.integrantes',
-                                        'proyectos.resultadoProyecto.estadoProyecto',
-                                    ])
-                                    ->orderBy('com_nombre')->get(),
-            'tiposOrganizacion' => \App\Models\TipoOrganizacion::where('tor_status', true)->orderBy('tor_nombre')->get(),
-            'tiposProyecto'     => \App\Models\TipoProyecto::where('tpr_status', true)->orderBy('tpr_nombre')->get(),
-            'modalidades'       => \App\Models\ModalidadProyecto::where('mpr_status', true)->orderBy('mpr_nombre')->get(),
+            'equipo'             => $equipo,
+            'responsable'        => $responsable,
+            'comunidades'        => \App\Models\Comunidad::where('com_status', true)
+                                     ->with([
+                                         'tipoOrganizacion',
+                                         'proyectos.equipo.seccion',
+                                         'proyectos.equipo.trayecto',
+                                         'proyectos.equipo.integrantes',
+                                         'proyectos.resultadoProyecto.estadoProyecto',
+                                     ])
+                                     ->orderBy('com_nombre')->get(),
+            'cargosComunitarios' => \App\Models\CatalogoCargoComunitario::where('ccc_status', true)
+                                     ->orderBy('ccc_nombre')->get(),
+            'solicitudesCatalogo'=> \App\Models\SolicitudCatalogo::where('sol_id_usu_solicitante', auth()->id())
+                                     ->with('tipoOrganizacion')
+                                     ->orderByDesc('sol_id')->get(),
+            'tiposOrganizacion'  => \App\Models\TipoOrganizacion::where('tor_status', true)->orderBy('tor_nombre')->get(),
+            'tiposProyecto'      => \App\Models\TipoProyecto::where('tpr_status', true)->orderBy('tpr_nombre')->get(),
+            'modalidades'        => \App\Models\ModalidadProyecto::where('mpr_status', true)->orderBy('mpr_nombre')->get(),
         ]);
     }
 
@@ -500,16 +506,14 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'modo_comunidad'            => 'required|in:catalogo,nueva',
-            'pco_id_com'                => 'required_if:modo_comunidad,catalogo|nullable|exists:comunidad,com_id',
-            'nueva_comunidad_nombre'    => 'required_if:modo_comunidad,nueva|nullable|string|max:150',
-            'nueva_comunidad_ubicacion' => 'required_if:modo_comunidad,nueva|nullable|string|max:255',
-            'nueva_comunidad_tor'       => 'required_if:modo_comunidad,nueva|nullable|exists:tipo_organizacion,tor_id',
-            'rco_nombre'                => 'required|string|max:60',
-            'rco_apellido'              => 'nullable|string|max:60',
-            'rco_cedula'                => 'required|string|max:20',
-            'rco_telefono'              => 'required|string|max:25',
-            'rco_cargo'                 => 'required|string|max:100',
+            'pco_id_com'                     => 'required|exists:comunidad,com_id',
+            'rco_cedula'                     => 'required|string|max:20',
+            'rco_rif'                        => 'required|string|max:30',
+            'rco_nombre'                     => 'required|string|max:60',
+            'rco_apellido'                   => 'nullable|string|max:60',
+            'rco_telefono'                   => 'required|string|max:25',
+            'rco_email'                      => 'required|email|max:150',
+            'rco_cargo'                      => 'required|string|max:120',
             'pco_resumen'                    => 'required|string|min:10|max:255',
             'pco_proceso_investigacion'      => 'required|string|max:150',
             'pco_tipo_investigacion'         => 'required|string|max:150',
@@ -520,14 +524,14 @@ class LiderController extends Controller
             'pco_id_mpr'                     => 'required|exists:modalidad_proyecto,mpr_id',
             'pco_id_pco_previo'              => 'nullable|exists:proyecto_comunidad,pco_id',
         ], [
-            'pco_id_com.required_if'                    => 'Debes seleccionar una comunidad del catálogo.',
-            'nueva_comunidad_nombre.required_if'        => 'El nombre de la nueva comunidad es obligatorio.',
-            'nueva_comunidad_ubicacion.required_if'     => 'La ubicación de la nueva comunidad es obligatoria.',
-            'nueva_comunidad_tor.required_if'           => 'El tipo de organización es obligatorio.',
-            'rco_nombre.required'                       => 'El nombre del responsable comunitario es obligatorio.',
+            'pco_id_com.required'                       => 'Debes seleccionar una comunidad del catálogo oficial.',
             'rco_cedula.required'                       => 'La cédula del responsable comunitario es obligatoria.',
+            'rco_rif.required'                          => 'El RIF del responsable comunitario es obligatorio.',
+            'rco_nombre.required'                       => 'El nombre del responsable comunitario es obligatorio.',
             'rco_telefono.required'                     => 'El teléfono del responsable comunitario es obligatorio.',
-            'rco_cargo.required'                        => 'El cargo del responsable comunitario es obligatorio.',
+            'rco_email.required'                        => 'El correo electrónico del responsable comunitario es obligatorio.',
+            'rco_email.email'                           => 'El correo electrónico del responsable no tiene un formato válido.',
+            'rco_cargo.required'                        => 'El cargo comunitario es obligatorio y debe seleccionarse del catálogo.',
             'pco_resumen.required'                      => 'El resumen del proyecto es obligatorio.',
             'pco_resumen.min'                           => 'El resumen debe tener al menos 10 caracteres.',
             'pco_proceso_investigacion.required'        => 'El proceso de investigación es obligatorio.',
@@ -539,52 +543,40 @@ class LiderController extends Controller
             'pco_id_mpr.required'                       => 'La modalidad del proyecto es obligatoria.',
         ]);
 
-        $alertaAmarillaModalidad = null;
-        $pcoIdPrevioValidado = null;
+        // Validar cargo comunitario contra catálogo cerrado
+        $cargoLower = mb_strtolower(trim($request->rco_cargo), 'UTF-8');
+        $cargoCatalogo = \App\Models\CatalogoCargoComunitario::where('ccc_status', true)
+            ->whereRaw('LOWER(TRIM(ccc_nombre)) = ?', [$cargoLower])
+            ->first();
 
-        if ($request->modo_comunidad === 'nueva') {
-            $nombreComLower = mb_strtolower(trim($request->nueva_comunidad_nombre), 'UTF-8');
-            $comunidadDuplicada = \App\Models\Comunidad::whereRaw('LOWER(TRIM(com_nombre)) = ?', [$nombreComLower])->exists();
-            if ($comunidadDuplicada) {
-                return back()->withErrors([
-                    'nueva_comunidad_nombre' => 'Ya existe una comunidad registrada con ese nombre en el catálogo. Selecciónala del listado existente.',
-                ]);
-            }
-        } elseif (!empty($request->pco_id_com)) {
-            $trayectoNum = (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1));
-            $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
-                (int) $request->pco_id_com,
-                (int) $request->pco_id_mpr,
-                $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
-                (int) $equipo->equ_id,
-                $trayectoNum,
-                $request->pco_justificacion_duplicidad
-            );
-
-            if (!$reglas['es_valido']) {
-                return back()->withErrors([
-                    $reglas['campo_error'] ?? 'pco_id_com' => $reglas['mensaje_error'],
-                ]);
-            }
-            $pcoIdPrevioValidado = $reglas['pco_id_previo'];
-            $alertaAmarillaModalidad = $reglas['alerta_amarilla'];
+        if (!$cargoCatalogo) {
+            return back()->withErrors([
+                'rco_cargo' => 'El cargo seleccionado no existe en el catálogo oficial. Si falta un cargo, envía una solicitud de creación.',
+            ]);
         }
 
-        \DB::transaction(function () use ($request, $equipo, $lider, $pcoIdPrevioValidado) {
-            if ($request->modo_comunidad === 'nueva') {
-                $comunidad = \App\Models\Comunidad::create([
-                    'com_nombre'         => trim($request->nueva_comunidad_nombre),
-                    'com_ubicacion'      => trim($request->nueva_comunidad_ubicacion),
-                    'com_id_tor'         => $request->nueva_comunidad_tor,
-                    'com_status'         => true,
-                    'com_id_usu_created' => $lider->usu_id,
-                ]);
-                $comunidadId = $comunidad->com_id;
-            } else {
-                $comunidadId = (int) $request->pco_id_com;
-            }
+        $trayectoNum = (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1));
+        $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
+            (int) $request->pco_id_com,
+            (int) $request->pco_id_mpr,
+            $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
+            (int) $equipo->equ_id,
+            $trayectoNum,
+            $request->pco_justificacion_duplicidad
+        );
 
-            // Registrar / actualizar vocero o responsable comunitario
+        if (!$reglas['es_valido']) {
+            return back()->withErrors([
+                $reglas['campo_error'] ?? 'pco_id_com' => $reglas['mensaje_error'],
+            ]);
+        }
+        $pcoIdPrevioValidado = $reglas['pco_id_previo'];
+        $alertaAmarillaModalidad = $reglas['alerta_amarilla'];
+
+        \DB::transaction(function () use ($request, $equipo, $lider, $pcoIdPrevioValidado, $cargoCatalogo) {
+            $comunidadId = (int) $request->pco_id_com;
+
+            // Registrar / actualizar vocero o responsable comunitario (cédula primero, sin duplicar)
             $partesNombre = preg_split('/\s+/', trim($request->rco_nombre));
             $primerNombre = $partesNombre[0] ?? trim($request->rco_nombre);
             $primerApellido = trim($request->rco_apellido ?: ($partesNombre[1] ?? 'Comunitario'));
@@ -592,18 +584,22 @@ class LiderController extends Controller
             $persona = \App\Models\Usuario::firstOrCreate(
                 ['usu_cedula' => trim($request->rco_cedula)],
                 [
+                    'usu_rif'             => trim($request->rco_rif),
                     'usu_primer_nombre'   => $primerNombre,
                     'usu_primer_apellido' => $primerApellido,
                     'usu_telefono'        => trim($request->rco_telefono),
+                    'usu_email'           => trim($request->rco_email),
                     'usu_tiene_acceso'    => false,
                     'usu_status'          => true,
                     'usu_id_usu_created'  => $lider->usu_id,
                 ]
             );
 
-            if ($persona->usu_telefono !== trim($request->rco_telefono)) {
-                $persona->update(['usu_telefono' => trim($request->rco_telefono)]);
-            }
+            $persona->update([
+                'usu_rif'      => trim($request->rco_rif),
+                'usu_telefono' => trim($request->rco_telefono),
+                'usu_email'    => trim($request->rco_email),
+            ]);
 
             \App\Models\ResponsableComunidad::where('rco_id_com', $comunidadId)
                 ->where('rco_status', true)
@@ -617,8 +613,12 @@ class LiderController extends Controller
                 'rco_id_usu_created' => $lider->usu_id,
             ]);
 
+            \App\Models\PersonaCargo::where('pca_id_usu', $persona->usu_id)
+                ->where('pca_status', true)
+                ->update(['pca_status' => false, 'pca_fecha_fin' => now()->toDateString()]);
+
             \App\Models\PersonaCargo::create([
-                'pca_cargo'          => trim($request->rco_cargo ?: 'Responsable de la Comunidad'),
+                'pca_cargo'          => $cargoCatalogo->ccc_nombre,
                 'pca_fecha_inicio'   => now()->toDateString(),
                 'pca_status'         => true,
                 'pca_id_usu'         => $persona->usu_id,
@@ -745,44 +745,67 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'rco_cedula'       => 'required|string|max:15',
+            'rco_cedula'       => 'required|string|max:20',
+            'rco_rif'          => 'required|string|max:30',
             'rco_nombre'       => 'required|string|max:50',
             'rco_apellido'     => 'required|string|max:50',
-            'rco_cargo'        => 'required|string|max:100',
-            'rco_telefono'     => 'nullable|string|max:20',
-            'rco_email'        => 'nullable|email|max:150',
+            'rco_cargo'        => 'required|string|max:120',
+            'rco_telefono'     => 'required|string|max:25',
+            'rco_email'        => 'required|email|max:150',
         ], [
-            'rco_cedula.required'       => 'La cédula del responsable es obligatoria.',
-            'rco_nombre.required'       => 'El nombre es obligatorio.',
-            'rco_apellido.required'     => 'El apellido es obligatorio.',
-            'rco_cargo.required'        => 'El cargo es obligatorio.',
+            'rco_cedula.required'   => 'La cédula del responsable es obligatoria.',
+            'rco_rif.required'      => 'El RIF del responsable es obligatorio.',
+            'rco_nombre.required'   => 'El nombre es obligatorio.',
+            'rco_apellido.required' => 'El apellido es obligatorio.',
+            'rco_cargo.required'    => 'El cargo comunitario es obligatorio.',
+            'rco_telefono.required' => 'El teléfono es obligatorio.',
+            'rco_email.required'    => 'El correo electrónico es obligatorio.',
+            'rco_email.email'       => 'El correo electrónico no tiene un formato válido.',
         ]);
 
-        $existente = \App\Models\Usuario::where('usu_cedula', $request->rco_cedula)->first();
-        if ($existente && $existente->usu_tiene_acceso) {
-            return back()->withErrors(['rco_cedula' => 'Esa cédula pertenece a un usuario del sistema.']);
+        $cargoLower = mb_strtolower(trim($request->rco_cargo), 'UTF-8');
+        $cargoCatalogo = \App\Models\CatalogoCargoComunitario::where('ccc_status', true)
+            ->whereRaw('LOWER(TRIM(ccc_nombre)) = ?', [$cargoLower])
+            ->first();
+
+        if (!$cargoCatalogo) {
+            return back()->withErrors([
+                'rco_cargo' => 'El cargo seleccionado no pertenece al catálogo oficial. Solicita su creación si es necesario.',
+            ]);
         }
 
-        \DB::transaction(function () use ($request, $equipo, $lider) {
+        $existente = \App\Models\Usuario::where('usu_cedula', trim($request->rco_cedula))->first();
+        if ($existente && $existente->usu_tiene_acceso) {
+            return back()->withErrors(['rco_cedula' => 'Esa cédula pertenece a un usuario con acceso al sistema.']);
+        }
+
+        \DB::transaction(function () use ($request, $equipo, $lider, $cargoCatalogo) {
             $persona = \App\Models\Usuario::firstOrCreate(
-                ['usu_cedula' => $request->rco_cedula],
+                ['usu_cedula' => trim($request->rco_cedula)],
                 [
-                    'usu_primer_nombre'   => $request->rco_nombre,
-                    'usu_primer_apellido' => $request->rco_apellido,
-                    'usu_telefono'        => $request->rco_telefono,
-                    'usu_email'           => $request->rco_email ?: null,
+                    'usu_rif'             => trim($request->rco_rif),
+                    'usu_primer_nombre'   => trim($request->rco_nombre),
+                    'usu_primer_apellido' => trim($request->rco_apellido),
+                    'usu_telefono'        => trim($request->rco_telefono),
+                    'usu_email'           => trim($request->rco_email),
                     'usu_tiene_acceso'    => false,
                     'usu_status'          => true,
                     'usu_id_usu_created'  => $lider->usu_id,
                 ]
             );
 
+            $persona->update([
+                'usu_rif'      => trim($request->rco_rif),
+                'usu_telefono' => trim($request->rco_telefono),
+                'usu_email'    => trim($request->rco_email),
+            ]);
+
             $comunidadId = $equipo->proyectoComunidad->pco_id_com;
 
             \App\Models\ResponsableComunidad::where('rco_id_com', $comunidadId)->where('rco_status', true)
                 ->update(['rco_status' => false, 'rco_fecha_fin' => now()->toDateString()]);
 
-            $fechaInicioResp = $request->rco_fecha_inicio ?: now()->toDateString();
+            $fechaInicioResp = now()->toDateString();
 
             \App\Models\ResponsableComunidad::create([
                 'rco_id_usu'         => $persona->usu_id,
@@ -792,8 +815,11 @@ class LiderController extends Controller
                 'rco_id_usu_created' => $lider->usu_id,
             ]);
 
+            \App\Models\PersonaCargo::where('pca_id_usu', $persona->usu_id)->where('pca_status', true)
+                ->update(['pca_status' => false, 'pca_fecha_fin' => $fechaInicioResp]);
+
             \App\Models\PersonaCargo::create([
-                'pca_cargo'          => $request->rco_cargo,
+                'pca_cargo'          => $cargoCatalogo->ccc_nombre,
                 'pca_fecha_inicio'   => $fechaInicioResp,
                 'pca_status'         => true,
                 'pca_id_usu'         => $persona->usu_id,
@@ -831,20 +857,62 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'tut_id_usu' => 'required|exists:usuario,usu_id',
+            'tut_cedula'                 => 'required|string|max:20',
+            'tut_nombre'                 => 'nullable|string|max:60',
+            'tut_apellido'               => 'nullable|string|max:60',
+            'tut_telefono'               => 'nullable|string|max:25',
+            'tut_email'                  => 'nullable|email|max:150',
+            'tut_formacion_especialidad' => 'nullable|string|max:150',
         ], [
-            'tut_id_usu.required' => 'Debes seleccionar un tutor.',
-            'tut_id_usu.exists'   => 'El profesor seleccionado no existe.',
+            'tut_cedula.required' => 'La cédula del tutor es obligatoria.',
+            'tut_email.email'     => 'El correo electrónico del tutor no es válido.',
         ]);
 
-        // Verificar que el usuario seleccionado es profesor
-        $esProfesor = \App\Models\UsuarioRol::where('uro_id_usu', $request->tut_id_usu)
-            ->where('uro_status', true)
-            ->whereHas('rol', fn($q) => $q->where('rol_nombre', 'profesor_proyecto'))
-            ->exists();
+        $cedula = trim($request->tut_cedula);
+        $usuario = \App\Models\Usuario::where('usu_cedula', $cedula)->first();
 
-        if (!$esProfesor) {
-            return back()->withErrors(['tut_id_usu' => 'El usuario seleccionado no es un profesor del PNF.']);
+        $esProfesorInterno = $usuario
+            ? \App\Models\UsuarioRol::where('uro_id_usu', $usuario->usu_id)
+                ->where('uro_status', true)
+                ->whereHas('rol', fn($q) => $q->where('rol_nombre', 'profesor_proyecto'))
+                ->exists()
+            : false;
+
+        if (!$esProfesorInterno) {
+            // Tutor externo o no registrado en el sistema: exigir formación/especialidad/perfil profesional sin cargo interno
+            if (empty(trim((string) $request->tut_formacion_especialidad)) && empty($usuario?->usu_formacion_profesional)) {
+                return back()->withErrors([
+                    'tut_formacion_especialidad' => 'Para un tutor externo debes indicar su formación, especialidad o perfil profesional.',
+                ]);
+            }
+            if (!$usuario && (empty(trim((string) $request->tut_nombre)) || empty(trim((string) $request->tut_apellido)))) {
+                return back()->withErrors([
+                    'tut_nombre' => 'Para registrar un tutor externo nuevo debes ingresar su nombre y apellido.',
+                ]);
+            }
+
+            $formacion = trim((string) ($request->tut_formacion_especialidad ?: $usuario?->usu_formacion_profesional));
+            if (!$usuario) {
+                $usuario = \App\Models\Usuario::create([
+                    'usu_cedula'                => $cedula,
+                    'usu_primer_nombre'         => trim($request->tut_nombre),
+                    'usu_primer_apellido'       => trim($request->tut_apellido),
+                    'usu_telefono'              => $request->tut_telefono ? trim($request->tut_telefono) : null,
+                    'usu_email'                 => $request->tut_email ? trim($request->tut_email) : null,
+                    'usu_formacion_profesional' => $formacion,
+                    'usu_es_tutor_externo'      => true,
+                    'usu_tiene_acceso'          => false,
+                    'usu_status'                => true,
+                    'usu_id_usu_created'        => $lider->usu_id,
+                ]);
+            } else {
+                $usuario->update([
+                    'usu_formacion_profesional' => $formacion,
+                    'usu_es_tutor_externo'      => true,
+                    'usu_telefono'              => $request->tut_telefono ? trim($request->tut_telefono) : $usuario->usu_telefono,
+                    'usu_email'                 => $request->tut_email ? trim($request->tut_email) : $usuario->usu_email,
+                ]);
+            }
         }
 
         // Desactivar tutor anterior si existe
@@ -853,13 +921,15 @@ class LiderController extends Controller
             ->update(['tut_status' => false]);
 
         \App\Models\Tutor::create([
-            'tut_id_equ'         => $integrante->ein_id_equ,
-            'tut_id_usu'         => $request->tut_id_usu,
-            'tut_status'         => true,
-            'tut_id_usu_created' => $lider->usu_id,
+            'tut_id_equ'                 => $integrante->ein_id_equ,
+            'tut_id_usu'                 => $usuario->usu_id,
+            'tut_es_externo'             => !$esProfesorInterno,
+            'tut_formacion_especialidad' => !$esProfesorInterno ? ($usuario->usu_formacion_profesional ?: trim((string) $request->tut_formacion_especialidad)) : null,
+            'tut_status'                 => true,
+            'tut_id_usu_created'         => $lider->usu_id,
         ]);
 
-        return back()->with('success', 'Tutor asignado correctamente.');
+        return back()->with('success', $esProfesorInterno ? 'Tutor institucional asignado correctamente.' : 'Tutor externo registrado y asignado correctamente.');
     }
 
     public function historialAcademico()

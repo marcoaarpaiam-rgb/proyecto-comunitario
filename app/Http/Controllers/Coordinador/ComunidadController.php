@@ -30,6 +30,10 @@ class ComunidadController extends Controller
                 ->orderBy('com_nombre')
                 ->get(),
             'tiposOrganizacion' => TipoOrganizacion::where('tor_status', true)->get(),
+            'solicitudesCatalogo' => \App\Models\SolicitudCatalogo::where('sol_estado', 'pendiente')
+                ->with(['tipoOrganizacion', 'equipo', 'solicitante'])
+                ->orderByDesc('sol_id')
+                ->get(),
         ]);
     }
 

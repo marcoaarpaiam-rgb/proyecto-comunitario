@@ -65,6 +65,37 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
+                <!-- Solicitudes Pendientes de Catálogo (Comunidades / Cargos) -->
+                <div v-if="(solicitudesCatalogo || []).length > 0" class="card border-warning shadow-sm mb-4">
+                    <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center py-2">
+                        <span class="fw-bold small text-dark">
+                            <i class="bi bi-envelope-exclamation-fill text-warning me-1"></i>
+                            Solicitudes de Líderes Pendientes ({{ solicitudesCatalogo.length }})
+                        </span>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <div v-for="sol in solicitudesCatalogo" :key="sol.sol_id" class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small">
+                            <div>
+                                <span class="badge bg-dark me-2 text-uppercase">{{ sol.sol_tipo }}</span>
+                                <strong>{{ sol.sol_nombre }}</strong>
+                                <span v-if="sol.sol_ubicacion" class="text-muted"> — {{ sol.sol_ubicacion }}</span>
+                                <span v-if="sol.tipo_organizacion?.tor_nombre" class="badge bg-light text-dark border ms-1">{{ sol.tipo_organizacion.tor_nombre }}</span>
+                                <div class="text-muted" style="font-size: 0.75rem;">
+                                    Equipo {{ sol.equipo?.equ_codigo || '—' }} · {{ sol.solicitante?.usu_primer_nombre }} {{ sol.solicitante?.usu_primer_apellido }}
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button class="btn btn-sm btn-success fw-bold" @click="aprobarSolicitudCat(sol)">
+                                    <i class="bi bi-check-lg me-1"></i>Aprobar
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" @click="rechazarSolicitudCat(sol)">
+                                    <i class="bi bi-x-lg me-1"></i>Rechazar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- KPIs -->
                 <div class="row g-3 mb-4">
                     <div class="col-6 col-md-3">
@@ -622,7 +653,17 @@ const props = defineProps({
     estudiantes: { type: Array, default: () => [] },
     puedeCrear: { type: Boolean, default: true },
     sede: { type: String, default: "ACA" },
+    solicitudesCatalogo: { type: Array, default: () => [] },
 });
+
+const aprobarSolicitudCat = (sol) => {
+    router.post(`/profesor/solicitudes-catalogo/${sol.sol_id}/aprobar`, {}, { preserveScroll: true });
+};
+const rechazarSolicitudCat = (sol) => {
+    const obs = window.prompt(`Motivo del rechazo para "${sol.sol_nombre}" (opcional):`, "");
+    if (obs === null) return;
+    router.post(`/profesor/solicitudes-catalogo/${sol.sol_id}/rechazar`, { sol_observacion_revision: obs }, { preserveScroll: true });
+};
 
 const opcionesSeccionesFiltro = computed(() => [
     { value: "", label: "Todas mis secciones" },

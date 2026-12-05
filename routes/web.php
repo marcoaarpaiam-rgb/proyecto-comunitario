@@ -240,6 +240,10 @@ Route::middleware(['auth', 'rol:coordinador'])->prefix('coordinador')->name('coo
         ->only(['index']);
     Route::get('comunidades/{id}/radar-proyectos', [ComunidadController::class, 'radarProyectos'])
         ->name('comunidades.radar-proyectos');
+    Route::post('solicitudes-catalogo/{id}/aprobar', [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'aprobar'])
+        ->name('solicitudes-catalogo.aprobar');
+    Route::post('solicitudes-catalogo/{id}/rechazar', [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'rechazar'])
+        ->name('solicitudes-catalogo.rechazar');
 
     Route::resource('secciones', SeccionController::class)
         ->parameters(['secciones' => 'id'])
@@ -527,6 +531,10 @@ Route::middleware(['auth', 'rol:coordinador'])->prefix('coordinador')->name('coo
         ->name('esquemas.auto-asignar');
     Route::put('rubricas/{id}', [\App\Http\Controllers\Profesor\EsquemaEvaluacionController::class, 'updateRubrica'])
         ->name('rubricas.update');
+    Route::post('solicitudes-catalogo/{id}/aprobar', [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'aprobar'])
+        ->name('solicitudes-catalogo.aprobar');
+    Route::post('solicitudes-catalogo/{id}/rechazar', [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'rechazar'])
+        ->name('solicitudes-catalogo.rechazar');
     // Equipos — Gestión autónoma del Docente de Proyecto por sección
     Route::get('equipos', [EquipoController::class, 'index'])
         ->name('equipos.index');
@@ -590,6 +598,9 @@ Route::middleware(['auth', 'rol:lider'])
     Route::post('proyecto/postular',
         [App\Http\Controllers\Lider\LiderController::class, 'postularComunidad'])
         ->name('proyecto.postular');
+    Route::post('solicitudes-catalogo',
+        [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'solicitar'])
+        ->name('solicitudes-catalogo.store');
     Route::get('entregables',
         [App\Http\Controllers\Lider\LiderController::class, 'entregables'])
         ->name('entregables.index');
@@ -646,6 +657,8 @@ Route::middleware(['auth', 'rol:lider'])
 // =========================================================================
 Route::middleware(['auth'])->get('/api/comunidades/{id}/radar-proyectos', [ComunidadController::class, 'radarProyectos'])
     ->name('api.comunidades.radar');
+Route::middleware(['auth'])->get('/api/personas/buscar-cedula/{cedula}', [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'buscarPorCedula'])
+    ->name('api.personas.buscar-cedula');
 
 Route::middleware(['auth'])->post('/catalogos/crear-opcion', [MaestraController::class, 'crearOpcionRapida'])
     ->name('catalogos.crear-opcion');

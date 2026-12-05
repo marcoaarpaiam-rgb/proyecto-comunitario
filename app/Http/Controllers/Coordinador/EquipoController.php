@@ -190,6 +190,11 @@ class EquipoController extends Controller
             'modalidades'         => \App\Models\ModalidadProyecto::where('mpr_status', true)->get(),
             'tiposOrganizacion'   => \App\Models\TipoOrganizacion::where('tor_status', true)->orderBy('tor_nombre')->get(),
             'tipoBeneficiario'    => \App\Models\TipoBeneficiario::where('tbe_status', true)->get(),
+            'cargosComunitarios'  => \App\Models\CatalogoCargoComunitario::where('ccc_status', true)->orderBy('ccc_nombre')->get(),
+            'solicitudesCatalogo' => \App\Models\SolicitudCatalogo::where('sol_estado', 'pendiente')
+                ->with(['tipoOrganizacion', 'equipo', 'solicitante'])
+                ->orderByDesc('sol_id')
+                ->get(),
             'puedeCrear'          => false, // Creación de equipos exclusiva desde Mis Secciones -> Detalle de Sección
             'modoProfesor'        => $esProfesor,
             'sede'                => config('siscon.sede', 'ACA'),

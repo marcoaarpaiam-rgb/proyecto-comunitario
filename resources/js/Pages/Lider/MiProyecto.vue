@@ -159,37 +159,55 @@
                         </div>
                         <form class="p-4" @submit.prevent="enviarPostulacion">
                             <div class="mb-4">
-                                <label class="form-label fw-bold small text-uppercase text-muted">
-                                    1. Comunidad Beneficiada <span class="text-danger">*</span>
-                                </label>
-                                <div class="d-flex gap-3 mb-3">
-                                    <div class="form-check">
-                                        <input
-                                            id="modoCat"
-                                            v-model="formPost.modo_comunidad"
-                                            class="form-check-input"
-                                            type="radio"
-                                            value="catalogo"
-                                        />
-                                        <label class="form-check-label small fw-semibold" for="modoCat">
-                                            Seleccionar del catálogo existente
-                                        </label>
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <label class="form-label fw-bold small text-uppercase text-muted mb-0">
+                                        1. Comunidad Beneficiada <span class="text-danger">*</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                                        @click="abrirSolicitudCatalogo('comunidad')"
+                                    >
+                                        <i class="bi bi-send-plus me-1"></i>¿No aparece? Solicitar creación
+                                    </button>
+                                </div>
+
+                                <!-- Solicitud de creación de comunidad (pendiente aprobación docente/coordinador) -->
+                                <div v-if="mostrarFormSolicitud === 'comunidad'" class="p-3 mb-3 rounded-3 border bg-light">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <strong class="small text-danger"><i class="bi bi-envelope-paper me-1"></i>Solicitar Nueva Comunidad al Docente / Coordinador</strong>
+                                        <button type="button" class="btn-close btn-sm" @click="mostrarFormSolicitud = ''"></button>
                                     </div>
-                                    <div class="form-check">
-                                        <input
-                                            id="modoNueva"
-                                            v-model="formPost.modo_comunidad"
-                                            class="form-check-input"
-                                            type="radio"
-                                            value="nueva"
-                                        />
-                                        <label class="form-check-label small fw-semibold" for="modoNueva">
-                                            Registrar nueva comunidad
-                                        </label>
+                                    <div class="row g-2">
+                                        <div class="col-md-5">
+                                            <input v-model="formSolicitud.sol_nombre" type="text" class="form-control form-control-sm" placeholder="Nombre de la comunidad u organización *" />
+                                        </div>
+                                        <div class="col-md-4">
+                                            <input v-model="formSolicitud.sol_ubicacion" type="text" class="form-control form-control-sm" placeholder="Ubicación / Dirección *" />
+                                        </div>
+                                        <div class="col-md-3">
+                                            <SelectBuscable v-model="formSolicitud.sol_id_tor" :options="opcionesTiposOrganizacion" size="sm" placeholder="Tipo org. *" />
+                                        </div>
+                                    </div>
+                                    <div class="mt-2 d-flex justify-content-end gap-2">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" @click="mostrarFormSolicitud = ''">Cancelar</button>
+                                        <button type="button" class="btn btn-sm btn-danger fw-bold" :disabled="enviandoSolicitud" @click="enviarSolicitudCatalogo">
+                                            <i class="bi bi-send me-1"></i>Enviar Solicitud
+                                        </button>
                                     </div>
                                 </div>
 
-                                <div v-if="formPost.modo_comunidad === 'catalogo'">
+                                <div v-if="(solicitudesCatalogo || []).length > 0" class="mb-3">
+                                    <div v-for="sol in solicitudesCatalogo.slice(0, 3)" :key="sol.sol_id" class="alert py-1 px-2 mb-1 small d-flex justify-content-between align-items-center" :class="sol.sol_estado === 'aprobada' ? 'alert-success' : (sol.sol_estado === 'rechazada' ? 'alert-danger' : 'alert-warning')">
+                                        <span>
+                                            <strong>Solicitud ({{ sol.sol_tipo }}):</strong> {{ sol.sol_nombre }}
+                                            <span v-if="sol.sol_observacion_revision" class="text-muted"> — {{ sol.sol_observacion_revision }}</span>
+                                        </span>
+                                        <span class="badge" :class="sol.sol_estado === 'aprobada' ? 'bg-success' : (sol.sol_estado === 'rechazada' ? 'bg-danger' : 'bg-warning text-dark')">{{ sol.sol_estado }}</span>
+                                    </div>
+                                </div>
+
+                                <div>
                                     <SelectBuscable
                                         v-model="formPost.pco_id_com"
                                         :options="opcionesComunidadesCatalogo"
@@ -302,85 +320,111 @@
                                         </div>
                                     </div>
                                 </div>
-
-                                <div v-else class="row g-2">
-                                    <div class="col-md-5">
-                                        <input
-                                            v-model="formPost.nueva_comunidad_nombre"
-                                            type="text"
-                                            class="form-control"
-                                            placeholder="Nombre de la comunidad u organización *"
-                                            required
-                                        />
-                                    </div>
-                                    <div class="col-md-4">
-                                        <input
-                                            v-model="formPost.nueva_comunidad_ubicacion"
-                                            type="text"
-                                            class="form-control"
-                                            placeholder="Ubicación / Dirección *"
-                                            required
-                                        />
-                                    </div>
-                                    <div class="col-md-3">
-                                        <SelectBuscable
-                                            v-model="formPost.nueva_comunidad_tor"
-                                            :options="opcionesTiposOrganizacion"
-                                            placeholder="Tipo organización *"
-                                        />
-                                    </div>
-                                </div>
                             </div>
 
                             <hr class="my-3" />
 
                             <div class="mb-4">
-                                <label class="form-label fw-bold small text-uppercase text-muted">
-                                    2. Responsable de la Comunidad <span class="text-danger">*</span>
-                                </label>
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <label class="form-label fw-bold small text-uppercase text-muted mb-0">
+                                        2. Responsable de la Comunidad <span class="text-danger">*</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                        @click="abrirSolicitudCatalogo('cargo')"
+                                    >
+                                        <i class="bi bi-briefcase me-1"></i>¿Falta un cargo? Solicitar creación
+                                    </button>
+                                </div>
+
+                                <!-- Solicitud de nuevo cargo comunitario -->
+                                <div v-if="mostrarFormSolicitud === 'cargo'" class="p-3 mb-3 rounded-3 border bg-light">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <strong class="small text-danger"><i class="bi bi-briefcase-fill me-1"></i>Solicitar Nuevo Cargo Comunitario</strong>
+                                        <button type="button" class="btn-close btn-sm" @click="mostrarFormSolicitud = ''"></button>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <input v-model="formSolicitud.sol_nombre" type="text" class="form-control" placeholder="Nombre del cargo comunitario..." />
+                                        <button type="button" class="btn btn-danger fw-bold" :disabled="enviandoSolicitud" @click="enviarSolicitudCatalogo">Enviar Solicitud</button>
+                                    </div>
+                                </div>
+
                                 <div class="row g-2">
                                     <div class="col-md-3">
+                                        <label class="form-label small fw-semibold mb-1">Cédula (Búsqueda auto.) *</label>
+                                        <div class="input-group input-group-sm">
+                                            <input
+                                                v-model="formPost.rco_cedula"
+                                                type="text"
+                                                class="form-control"
+                                                placeholder="Ej: 15123456"
+                                                @blur="buscarPersonaPorCedula(formPost.rco_cedula, 'post')"
+                                                required
+                                            />
+                                            <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formPost.rco_cedula, 'post')" title="Buscar por cédula">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                        <small v-if="mensajeBusquedaResp" class="text-success d-block mt-1" style="font-size: 0.72rem;">{{ mensajeBusquedaResp }}</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-semibold mb-1">RIF *</label>
+                                        <input
+                                            v-model="formPost.rco_rif"
+                                            type="text"
+                                            class="form-control form-control-sm"
+                                            placeholder="Ej: V-15123456-0"
+                                            required
+                                        />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-semibold mb-1">Nombre *</label>
                                         <input
                                             v-model="formPost.rco_nombre"
                                             type="text"
-                                            class="form-control"
+                                            class="form-control form-control-sm"
                                             placeholder="Nombre *"
                                             required
                                         />
                                     </div>
                                     <div class="col-md-3">
+                                        <label class="form-label small fw-semibold mb-1">Apellido</label>
                                         <input
                                             v-model="formPost.rco_apellido"
                                             type="text"
-                                            class="form-control"
+                                            class="form-control form-control-sm"
                                             placeholder="Apellido"
                                         />
                                     </div>
-                                    <div class="col-md-2">
-                                        <input
-                                            v-model="formPost.rco_cedula"
-                                            type="text"
-                                            class="form-control"
-                                            placeholder="Cédula *"
-                                            required
-                                        />
-                                    </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-semibold mb-1">Teléfono *</label>
                                         <input
                                             v-model="formPost.rco_telefono"
                                             type="text"
-                                            class="form-control"
-                                            placeholder="Teléfono *"
+                                            class="form-control form-control-sm"
+                                            placeholder="0412-1234567"
                                             required
                                         />
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold mb-1">Correo Electrónico *</label>
                                         <input
-                                            v-model="formPost.rco_cargo"
-                                            type="text"
-                                            class="form-control"
-                                            placeholder="Cargo (ej: Vocero Principal) *"
+                                            v-model="formPost.rco_email"
+                                            type="email"
+                                            class="form-control form-control-sm"
+                                            placeholder="correo@ejemplo.com"
                                             required
+                                        />
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label small fw-semibold mb-1">Cargo Comunitario (Catálogo) *</label>
+                                        <SelectBuscable
+                                            v-model="formPost.rco_cargo"
+                                            :options="opcionesCargosComunitarios"
+                                            size="sm"
+                                            placeholder="Seleccionar cargo..."
+                                            search-placeholder="Buscar cargo..."
                                         />
                                     </div>
                                 </div>
@@ -849,53 +893,59 @@
                         <div v-if="mostrarFormResponsable">
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold"
-                                        >Nombre*</label
-                                    >
+                                    <label class="form-label small fw-bold">Cédula (Búsqueda auto.) *</label>
+                                    <div class="input-group input-group-sm">
+                                        <input
+                                            type="text"
+                                            class="form-control"
+                                            v-model="formResponsable.rco_cedula"
+                                            placeholder="Ej: 15123456"
+                                            @blur="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')"
+                                        />
+                                        <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')">
+                                            <i class="bi bi-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">RIF *</label>
+                                    <input
+                                        type="text"
+                                        class="form-control form-control-sm"
+                                        v-model="formResponsable.rco_rif"
+                                        placeholder="Ej: V-15123456-0"
+                                    />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-bold">Nombre *</label>
                                     <input
                                         type="text"
                                         class="form-control form-control-sm"
                                         v-model="formResponsable.rco_nombre"
-                                        placeholder="Nombre del responsable de la comunidad"
+                                        placeholder="Nombre"
                                     />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold"
-                                        >Cédula</label
-                                    >
-                                    <input
-                                        type="text"
-                                        class="form-control form-control-sm"
-                                        v-model="formResponsable.rco_cedula"
-                                        placeholder="Ej: 28123456"
-                                    />
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label small fw-bold"
-                                        >Apellido</label
-                                    >
+                                    <label class="form-label small fw-bold">Apellido *</label>
                                     <input
                                         type="text"
                                         class="form-control form-control-sm"
                                         v-model="formResponsable.rco_apellido"
-                                        placeholder="Apellido del responsable"
+                                        placeholder="Apellido"
                                     />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold"
-                                        >Cargo *</label
-                                    >
-                                    <input
-                                        type="text"
-                                        class="form-control form-control-sm"
+                                    <label class="form-label small fw-bold">Cargo Comunitario (Catálogo) *</label>
+                                    <SelectBuscable
                                         v-model="formResponsable.rco_cargo"
-                                        placeholder="Ej: Responsable Principal"
+                                        :options="opcionesCargosComunitarios"
+                                        size="sm"
+                                        placeholder="Seleccionar cargo..."
+                                        search-placeholder="Buscar cargo..."
                                     />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold"
-                                        >Teléfono</label
-                                    >
+                                    <label class="form-label small fw-bold">Teléfono *</label>
                                     <input
                                         type="text"
                                         class="form-control form-control-sm"
@@ -904,9 +954,7 @@
                                     />
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label small fw-bold"
-                                        >Email</label
-                                    >
+                                    <label class="form-label small fw-bold">Correo Electrónico *</label>
                                     <input
                                         type="email"
                                         class="form-control form-control-sm"
@@ -982,10 +1030,65 @@ const props = defineProps({
     equipo: Object,
     responsable: Object,
     comunidades: { type: Array, default: () => [] },
+    cargosComunitarios: { type: Array, default: () => [] },
+    solicitudesCatalogo: { type: Array, default: () => [] },
     tiposOrganizacion: { type: Array, default: () => [] },
     tiposProyecto: { type: Array, default: () => [] },
     modalidades: { type: Array, default: () => [] },
 });
+
+const opcionesCargosComunitarios = computed(() => [
+    { value: "", label: "Seleccionar cargo..." },
+    ...(props.cargosComunitarios || []).map((c) => ({
+        value: c.ccc_nombre,
+        label: c.ccc_nombre,
+    })),
+]);
+
+const mostrarFormSolicitud = ref("");
+const enviandoSolicitud = ref(false);
+const formSolicitud = ref({ sol_tipo: "", sol_nombre: "", sol_ubicacion: "", sol_id_tor: "" });
+const abrirSolicitudCatalogo = (tipo) => {
+    mostrarFormSolicitud.value = mostrarFormSolicitud.value === tipo ? "" : tipo;
+    formSolicitud.value = { sol_tipo: tipo, sol_nombre: "", sol_ubicacion: "", sol_id_tor: "" };
+};
+const enviarSolicitudCatalogo = () => {
+    enviandoSolicitud.value = true;
+    router.post("/lider/solicitudes-catalogo", formSolicitud.value, {
+        preserveScroll: true,
+        onSuccess: () => {
+            enviandoSolicitud.value = false;
+            mostrarFormSolicitud.value = "";
+        },
+        onError: () => {
+            enviandoSolicitud.value = false;
+        },
+    });
+};
+
+const mensajeBusquedaResp = ref("");
+const buscarPersonaPorCedula = async (cedula, destino) => {
+    const ced = String(cedula || "").trim();
+    if (!ced) return;
+    try {
+        const res = await window.axios.get(`/api/personas/buscar-cedula/${encodeURIComponent(ced)}`);
+        if (res.data?.encontrado && res.data.usuario) {
+            const u = res.data.usuario;
+            const target = destino === "post" ? formPost.value : formResponsable.value;
+            target.rco_nombre = u.usu_primer_nombre || target.rco_nombre;
+            target.rco_apellido = u.usu_primer_apellido || target.rco_apellido;
+            target.rco_rif = u.usu_rif || target.rco_rif;
+            target.rco_telefono = u.usu_telefono || target.rco_telefono;
+            target.rco_email = u.usu_email || target.rco_email;
+            if (u.cargo_actual) target.rco_cargo = u.cargo_actual;
+            mensajeBusquedaResp.value = "Persona encontrada en el sistema y autocompletada.";
+        } else {
+            mensajeBusquedaResp.value = "";
+        }
+    } catch {
+        mensajeBusquedaResp.value = "";
+    }
+};
 
 const comunidadAprobada = computed(
     () => Boolean(props.equipo?.proyecto_comunidad?.pco_comunidad_aprobada || props.equipo?.proyecto_comunidad?.pco_fecha_aprobacion),
@@ -1054,7 +1157,9 @@ const formPost = ref({
     rco_nombre: props.responsable?.rco_nombre?.split(" ")[0] || "",
     rco_apellido: props.responsable?.rco_nombre?.split(" ").slice(1).join(" ") || "",
     rco_cedula: props.responsable?.rco_cedula || "",
+    rco_rif: props.responsable?.rco_rif || "",
     rco_telefono: props.responsable?.rco_telefono || "",
+    rco_email: props.responsable?.rco_email || "",
     rco_cargo: props.responsable?.rco_cargo || "",
     pco_area_comunidad: props.equipo?.proyecto_comunidad?.pco_area_comunidad || "",
     pco_resumen: props.equipo?.proyecto_comunidad?.pco_resumen || "",
@@ -1242,6 +1347,7 @@ const enviarPostulacion = () => {
 const mostrarFormResponsable = ref(false);
 const formResponsable = ref({
     rco_cedula: "",
+    rco_rif: "",
     rco_nombre: "",
     rco_apellido: "",
     rco_cargo: "",

@@ -12,12 +12,15 @@ class Usuario extends Authenticatable
 
     protected $fillable = [
         'usu_cedula',
+        'usu_rif',
         'usu_primer_nombre',
         'usu_segundo_nombre',
         'usu_primer_apellido',
         'usu_segundo_apellido',
         'usu_email',
         'usu_telefono',
+        'usu_formacion_profesional',
+        'usu_es_tutor_externo',
         'usu_tiene_acceso',
         'usu_username',
         'usu_password',
@@ -39,6 +42,7 @@ class Usuario extends Authenticatable
         'usu_tiene_acceso' => 'boolean',
         'usu_status' => 'boolean',
         'usu_habilitado_avance' => 'boolean',
+        'usu_es_tutor_externo' => 'boolean',
     ];
 
     public function getAuthPassword()
