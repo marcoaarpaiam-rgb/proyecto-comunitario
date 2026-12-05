@@ -23,6 +23,8 @@ class Usuario extends Authenticatable
         'usu_password',
         'usu_sogac_id',
         'usu_status',
+        'usu_estado_academico',
+        'usu_habilitado_avance',
         'usu_created_at',
         'usu_updated_at',
         'usu_id_usu_created',
@@ -36,6 +38,7 @@ class Usuario extends Authenticatable
         'usu_password' => 'hashed',
         'usu_tiene_acceso' => 'boolean',
         'usu_status' => 'boolean',
+        'usu_habilitado_avance' => 'boolean',
     ];
 
     public function getAuthPassword()

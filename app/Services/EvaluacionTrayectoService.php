@@ -473,6 +473,45 @@ class EvaluacionTrayectoService
                 $id_acta = DB::table('actas_finales_trayecto')->insertGetId($actaData);
             }
 
+            // Consecuencia académica si reprueba (< 16.00 pts)
+            if ($veredictoCualitativo === 'Reprobado') {
+                $estadoAplazadoId = DB::table('estado_proyecto')
+                    ->whereRaw("LOWER(epr_nombre) LIKE '%aplazado%'")
+                    ->value('epr_id') ?? 2;
+
+                DB::table('proyecto_comunidad')
+                    ->where('pco_id', $id_proyecto)
+                    ->update([
+                        'pco_cerrado_aplazado'   => true,
+                        'pco_estado_postulacion' => 'aplazado_cerrado',
+                    ]);
+
+                DB::table('resultado_proyecto')->updateOrInsert(
+                    ['rpr_id_pco' => $id_proyecto],
+                    [
+                        'rpr_id_equ'         => $id_equipo,
+                        'rpr_id_tra'         => DB::table('equipo')->where('equ_id', $id_equipo)->value('equ_id_tra') ?? 1,
+                        'rpr_id_epr'         => $estadoAplazadoId,
+                        'rpr_observaciones'  => "Proyecto Aplazado/Cerrado automáticamente por calificación definitiva {$calificacionDefinitiva}/20 pts.",
+                        'rpr_fecha_registro' => now()->toDateString(),
+                        'rpr_status'         => true,
+                        'rpr_updated_at'     => now(),
+                    ]
+                );
+
+                $integrantesIds = DB::table('equipo_integrante')
+                    ->where('ein_id_equ', $id_equipo)
+                    ->where('ein_status', true)
+                    ->pluck('ein_id_usu');
+
+                if ($integrantesIds->isNotEmpty()) {
+                    DB::table('usuario')
+                        ->whereIn('usu_id', $integrantesIds)
+                        ->where('usu_habilitado_avance', false)
+                        ->update(['usu_estado_academico' => 'reprobado']);
+                }
+            }
+
             return array_merge(['id_acta' => $id_acta], $actaData);
         });
     }
@@ -606,15 +645,22 @@ class EvaluacionTrayectoService
      */
     public function verificarPrelacionEstudiante(int $idEstudiante, int $numeroTrayectoDestino): ?string
     {
+        $usuario = DB::table('usuario')->where('usu_id', $idEstudiante)->first();
+        $nombreCompleto = $usuario ? trim("{$usuario->usu_primer_nombre} {$usuario->usu_primer_apellido} (C.I. {$usuario->usu_cedula})") : "Estudiante ID {$idEstudiante}";
+
+        // Bloqueo explícito si el estudiante fue marcado como Reprobado o Aplazado y no tiene habilitación explícita
+        $estadoAcad = mb_strtolower($usuario->usu_estado_academico ?? 'regular', 'UTF-8');
+        $habilitadoExcepcion = (bool) ($usuario->usu_habilitado_avance ?? false);
+        if (in_array($estadoAcad, ['reprobado', 'aplazado'], true) && !$habilitadoExcepcion) {
+            return "Bloqueado: El estudiante {$nombreCompleto} está marcado como '{$estadoAcad}' y requiere habilitación explícita de Coordinación para ser inscrito o avanzar a un semestre/trayecto/turno superior.";
+        }
+
         // En Trayecto 1 no aplica prelación de trayecto anterior
         if ($numeroTrayectoDestino <= 1) {
             return null;
         }
 
         $numeroTrayectoPrevio = $numeroTrayectoDestino - 1;
-
-        $usuario = DB::table('usuario')->where('usu_id', $idEstudiante)->first();
-        $nombreCompleto = $usuario ? trim("{$usuario->usu_primer_nombre} {$usuario->usu_primer_apellido} (C.I. {$usuario->usu_cedula})") : "Estudiante ID {$idEstudiante}";
 
         // Buscar si el estudiante tiene expediente o equipo en el trayecto previo
         $equipoPrevio = DB::table('equipo_integrante as ei')

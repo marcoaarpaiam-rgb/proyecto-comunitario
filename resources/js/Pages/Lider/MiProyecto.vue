@@ -419,6 +419,119 @@
                                             Asignada automáticamente por PNFI: Trayecto I = Alfabetización Tecnológica; Trayectos II, III y IV = Desarrollo de Software.
                                         </small>
                                     </div>
+
+                                    <!-- Alerta amarilla Trayecto I (Alfabetización): NO bloquea, advierte al docente -->
+                                    <div v-if="alertaAmarillaNuevoTrayecto1" class="col-12">
+                                        <div class="alert alert-warning border-warning mb-0 small">
+                                            <div class="fw-bold mb-1">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                                Atención: Esta comunidad ya registra proyectos en el historial
+                                            </div>
+                                            <div>{{ alertaAmarillaNuevoTrayecto1 }}</div>
+                                            <div class="mt-1 text-muted">En Trayecto I (Alfabetización Tecnológica) puedes enviar la postulación; el Docente de Proyecto decidirá si aprueba.</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Bloqueo estricto Trayectos II-IV modalidad Nuevo -->
+                                    <div v-if="bloqueoNuevoSoftware" class="col-12">
+                                        <div class="alert alert-danger mb-0 small">
+                                            <i class="bi bi-shield-x me-1"></i>
+                                            <strong>Bloqueado:</strong> {{ bloqueoNuevoSoftware }}
+                                        </div>
+                                    </div>
+
+                                    <!-- Selector de Proyecto Previo (Continuación / Reingeniería / Reactivación) -->
+                                    <div v-if="requiereProyectoPrevio" class="col-12">
+                                        <label class="form-label small fw-semibold">
+                                            Proyecto Previo Relacionado <span class="text-danger">*</span>
+                                            <span class="text-muted fw-normal ms-1">({{ etiquetaFiltroProyectoPrevio }})</span>
+                                        </label>
+                                        <SelectBuscable
+                                            v-model="formPost.pco_id_pco_previo"
+                                            :options="opcionesProyectosPrevios"
+                                            placeholder="Seleccionar proyecto previo..."
+                                        />
+                                        <div v-if="proyectosPreviosFiltrados.length === 0" class="form-text text-danger small">
+                                            No hay proyectos {{ etiquetaFiltroProyectoPrevio.toLowerCase() }} en la comunidad seleccionada.
+                                        </div>
+                                        <div v-if="bloqueoIntegranteAplazado" class="alert alert-danger mt-2 mb-0 small">
+                                            <i class="bi bi-person-x-fill me-1"></i>
+                                            <strong>Bloqueado:</strong> {{ bloqueoIntegranteAplazado }}
+                                        </div>
+                                    </div>
+
+                                    <!-- Justificación técnica obligatoria en Reingeniería -->
+                                    <div v-if="esReingenieria" class="col-12">
+                                        <label class="form-label small fw-semibold">
+                                            Justificación Técnica de Reingeniería <span class="text-danger">*</span>
+                                            <span class="text-muted fw-normal">(Requiere aprobación docente, mín. 15 caracteres)</span>
+                                        </label>
+                                        <textarea
+                                            v-model="formPost.pco_justificacion_duplicidad"
+                                            class="form-control"
+                                            rows="2"
+                                            minlength="15"
+                                            placeholder="Explica los motivos técnicos de la reingeniería sobre el proyecto aprobado anterior..."
+                                            required
+                                        ></textarea>
+                                    </div>
+
+                                    <!-- Componente de Investigación -->
+                                    <div class="col-12">
+                                        <div class="p-3 rounded border" style="background: var(--bg-th);">
+                                            <div class="fw-bold small text-uppercase text-muted mb-2">
+                                                <i class="bi bi-journal-text text-danger me-1"></i>Componente de Investigación *
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-semibold">Proceso de Investigación *</label>
+                                                    <input
+                                                        v-model="formPost.pco_proceso_investigacion"
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        maxlength="150"
+                                                        placeholder="Ej. Investigación Acción Participativa (IAP)"
+                                                        required
+                                                    />
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-semibold">Tipo de Investigación *</label>
+                                                    <input
+                                                        v-model="formPost.pco_tipo_investigacion"
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        maxlength="150"
+                                                        placeholder="Ej. Descriptiva / Tecnológica / De Campo"
+                                                        required
+                                                    />
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-semibold">Enfoque *</label>
+                                                    <select
+                                                        v-model="formPost.pco_enfoque_investigacion"
+                                                        class="form-select form-select-sm"
+                                                        required
+                                                    >
+                                                        <option value="">Seleccionar enfoque...</option>
+                                                        <option value="Cuantitativo">Cuantitativo</option>
+                                                        <option value="Cualitativo">Cualitativo</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-semibold">Metodología Empleada *</label>
+                                                    <input
+                                                        v-model="formPost.pco_metodologia_investigacion"
+                                                        type="text"
+                                                        class="form-control form-control-sm"
+                                                        maxlength="150"
+                                                        placeholder="Ej. Scrum / RUP / Metodología Cascada"
+                                                        required
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="col-12">
                                         <label class="form-label small fw-semibold">Resumen del Proyecto *</label>
                                         <textarea
@@ -535,6 +648,22 @@
                                                 .pco_resumen
                                         }}</span
                                     >
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_proceso_investigacion">
+                                    <span class="info-label">Proceso de Investigación</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_proceso_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_tipo_investigacion">
+                                    <span class="info-label">Tipo de Investigación</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_tipo_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_enfoque_investigacion">
+                                    <span class="info-label">Enfoque</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border">{{ equipo.proyecto_comunidad.pco_enfoque_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_metodologia_investigacion">
+                                    <span class="info-label">Metodología Empleada</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_metodologia_investigacion }}</span>
                                 </div>
                             </div>
                         </div>
@@ -929,9 +1058,102 @@ const formPost = ref({
     rco_cargo: props.responsable?.rco_cargo || "",
     pco_area_comunidad: props.equipo?.proyecto_comunidad?.pco_area_comunidad || "",
     pco_resumen: props.equipo?.proyecto_comunidad?.pco_resumen || "",
+    pco_proceso_investigacion: props.equipo?.proyecto_comunidad?.pco_proceso_investigacion || "",
+    pco_tipo_investigacion: props.equipo?.proyecto_comunidad?.pco_tipo_investigacion || "",
+    pco_enfoque_investigacion: props.equipo?.proyecto_comunidad?.pco_enfoque_investigacion || "",
+    pco_metodologia_investigacion: props.equipo?.proyecto_comunidad?.pco_metodologia_investigacion || "",
     pco_id_tpr: tipoProyectoAuto.value?.tpr_id || props.equipo?.proyecto_comunidad?.pco_id_tpr || "",
     pco_id_mpr: props.equipo?.proyecto_comunidad?.pco_id_mpr || "",
     pco_id_pco_previo: props.equipo?.proyecto_comunidad?.pco_id_pco_previo || "",
+});
+
+const modalidadNombre = computed(() => {
+    const m = (props.modalidades || []).find((x) => String(x.mpr_id) === String(formPost.value.pco_id_mpr));
+    return (m?.mpr_nombre || "").toLowerCase();
+});
+const esContinuacion = computed(() => modalidadNombre.value.includes("continuaci"));
+const esReingenieria = computed(() => modalidadNombre.value.includes("reingenier"));
+const esReactivacionAplazado = computed(() => modalidadNombre.value.includes("reactivaci") && modalidadNombre.value.includes("aplazado"));
+const esReactivacionNoPres = computed(() => modalidadNombre.value.includes("reactivaci") && modalidadNombre.value.includes("no presentado"));
+const esNuevoModalidad = computed(() => !!formPost.value.pco_id_mpr && !esContinuacion.value && !esReingenieria.value && !esReactivacionAplazado.value && !esReactivacionNoPres.value);
+const requiereProyectoPrevio = computed(() => esContinuacion.value || esReingenieria.value || esReactivacionAplazado.value || esReactivacionNoPres.value);
+
+const comunidadSeleccionadaObj = computed(() =>
+    formPost.value.modo_comunidad === "catalogo" && formPost.value.pco_id_com
+        ? (props.comunidades || []).find((c) => String(c.com_id) === String(formPost.value.pco_id_com))
+        : null
+);
+
+const proyectosComunidadOtros = computed(() =>
+    (comunidadSeleccionadaObj.value?.proyectos || []).filter(
+        (p) => p.pco_status !== false && p.pco_id_equ !== props.equipo?.equ_id
+    )
+);
+
+const etiquetaFiltroProyectoPrevio = computed(() => {
+    if (esContinuacion.value || esReingenieria.value) return "Solo Proyectos Aprobados";
+    if (esReactivacionAplazado.value) return "Solo Proyectos Aplazados";
+    if (esReactivacionNoPres.value) return "Solo Proyectos No Presentados";
+    return "";
+});
+
+const proyectosPreviosFiltrados = computed(() => {
+    return proyectosComunidadOtros.value.filter((p) => {
+        const est = (p.resultado_proyecto?.estado_proyecto?.epr_nombre || "").toLowerCase();
+        if (esContinuacion.value || esReingenieria.value) return est.includes("aprobado");
+        if (esReactivacionAplazado.value) return Boolean(p.pco_cerrado_aplazado) || est.includes("aplazado") || est.includes("reprobado");
+        if (esReactivacionNoPres.value) return est.includes("no presentado");
+        return false;
+    });
+});
+
+const opcionesProyectosPrevios = computed(() => [
+    { value: "", label: "Seleccionar proyecto previo..." },
+    ...proyectosPreviosFiltrados.value.map((p) => ({
+        value: String(p.pco_id),
+        label: `${p.equipo?.equ_codigo || "S/C"} — ${p.equipo?.equ_titulo || "Proyecto"} (Sec. ${p.equipo?.seccion?.sec_codigo || "—"})`,
+    })),
+]);
+
+const alertaAmarillaNuevoTrayecto1 = computed(() => {
+    if (!esNuevoModalidad.value || trayectoNumero.value !== 1 || !comunidadSeleccionadaObj.value) return "";
+    const activos = proyectosComunidadOtros.value.filter((p) => !p.pco_cerrado_aplazado);
+    if (activos.length === 0) return "";
+    return activos
+        .map((p) => `${p.equipo?.equ_codigo || "S/C"} (Sec. ${p.equipo?.seccion?.sec_codigo || "—"}): ${p.equipo?.equ_titulo || "Proyecto"}`)
+        .join(" | ");
+});
+
+const bloqueoNuevoSoftware = computed(() => {
+    if (!esNuevoModalidad.value || trayectoNumero.value < 2 || !comunidadSeleccionadaObj.value) return "";
+    const conflicto = proyectosComunidadOtros.value.find((p) => {
+        if (p.pco_cerrado_aplazado) return false;
+        const tra = Number(p.equipo?.equ_id_tra || p.equipo?.trayecto?.tra_numero || 0);
+        if (tra > 0 && tra < 2) return false;
+        const est = (p.resultado_proyecto?.estado_proyecto?.epr_nombre || "").toLowerCase();
+        if (est.includes("aplazado") || est.includes("no presentado")) return false;
+        return Boolean(p.equipo?.equ_status) || est.includes("aprobado") || Boolean(p.pco_comunidad_aprobada);
+    });
+    return conflicto
+        ? `Esta comunidad ya tiene un proyecto de Software activo o aprobado (${conflicto.equipo?.equ_codigo || "Existente"}). Selecciona Continuación, Reingeniería o Reactivación.`
+        : "";
+});
+
+const bloqueoIntegranteAplazado = computed(() => {
+    if (!esReactivacionAplazado.value || !formPost.value.pco_id_pco_previo) return "";
+    const prev = proyectosPreviosFiltrados.value.find((p) => String(p.pco_id) === String(formPost.value.pco_id_pco_previo));
+    if (!prev) return "";
+    const prevIds = (prev.equipo?.integrantes || []).map((i) => i.ein_id_usu);
+    const actuales = (props.equipo?.integrantes || []).filter((i) => i.ein_status !== false && prevIds.includes(i.ein_id_usu));
+    if (actuales.length === 0) return "";
+    const nombres = actuales.map((i) => `${i.usuario?.usu_primer_nombre || ""} ${i.usuario?.usu_primer_apellido || ""}`.trim()).join(", ");
+    return `Un proyecto aplazado no puede ser retomado por integrantes del equipo anterior (${nombres}).`;
+});
+
+watch(() => formPost.value.pco_id_mpr, () => {
+    if (!requiereProyectoPrevio.value) {
+        formPost.value.pco_id_pco_previo = "";
+    }
 });
 
 const radarLider = ref(null);
@@ -976,23 +1198,28 @@ const enviarPostulacion = () => {
             alert("Ya existe una comunidad registrada con ese nombre en el catálogo. Selecciónala del listado existente.");
             return;
         }
-    } else if (formPost.value.pco_id_com && Number(props.equipo?.equ_id_tra) === 1) {
-        const comSel = (props.comunidades || []).find(
-            (c) => String(c.com_id) === String(formPost.value.pco_id_com)
-        );
-        const yaTieneAlfabetizacion = (comSel?.proyectos || []).some(
-            (p) =>
-                p.pco_status !== false &&
-                p.pco_id_equ !== props.equipo?.equ_id &&
-                Number(p.equipo?.equ_id_tra) === 1
-        );
-        if (yaTieneAlfabetizacion) {
+    } else {
+        if (bloqueoNuevoSoftware.value) {
             window.dispatchEvent(new CustomEvent("siscon:feedback", {
-                detail: {
-                    type: "error",
-                    title: "Comunidad no disponible para Alfabetización",
-                    message: "Esta comunidad ya tiene un proyecto de Alfabetización Tecnológica registrado. Selecciona otra comunidad.",
-                },
+                detail: { type: "error", title: "Modalidad bloqueada", message: bloqueoNuevoSoftware.value },
+            }));
+            return;
+        }
+        if (requiereProyectoPrevio.value && !formPost.value.pco_id_pco_previo) {
+            window.dispatchEvent(new CustomEvent("siscon:feedback", {
+                detail: { type: "error", title: "Proyecto previo requerido", message: "Debes seleccionar el proyecto previo correspondiente a la modalidad." },
+            }));
+            return;
+        }
+        if (bloqueoIntegranteAplazado.value) {
+            window.dispatchEvent(new CustomEvent("siscon:feedback", {
+                detail: { type: "error", title: "Reactivación bloqueada", message: bloqueoIntegranteAplazado.value },
+            }));
+            return;
+        }
+        if (esReingenieria.value && (formPost.value.pco_justificacion_duplicidad || "").trim().length < 15) {
+            window.dispatchEvent(new CustomEvent("siscon:feedback", {
+                detail: { type: "error", title: "Justificación requerida", message: "En Reingeniería debes ingresar una justificación técnica de al menos 15 caracteres." },
             }));
             return;
         }

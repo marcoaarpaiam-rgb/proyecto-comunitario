@@ -27,6 +27,24 @@ class TransicionSemestralService
                 throw new \Exception("El equipo no tiene una sección asociada.");
             }
 
+            if ($equipo->proyectoComunidad?->pco_cerrado_aplazado || $equipo->proyectoComunidad?->pco_estado_postulacion === 'aplazado_cerrado') {
+                throw new \Exception("El equipo {$equipo->equ_codigo} fue marcado como Aplazado/Cerrado definitivamente y no puede avanzar al siguiente semestre/año.");
+            }
+
+            $integrantesBloqueados = DB::table('equipo_integrante as ei')
+                ->join('usuario as u', 'u.usu_id', '=', 'ei.ein_id_usu')
+                ->where('ei.ein_id_equ', $equipo->equ_id)
+                ->where('ei.ein_status', true)
+                ->whereIn('u.usu_estado_academico', ['reprobado', 'aplazado'])
+                ->where('u.usu_habilitado_avance', false)
+                ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula')
+                ->get();
+
+            if ($integrantesBloqueados->isNotEmpty()) {
+                $lista = $integrantesBloqueados->map(fn($u) => trim("{$u->usu_primer_nombre} {$u->usu_primer_apellido} ({$u->usu_cedula})"))->implode(', ');
+                throw new \Exception("Bloqueo académico: Existen integrantes reprobados o aplazados sin habilitación explícita ({$lista}).");
+            }
+
             $codigoActual = (string) $seccionActual->sec_codigo;
             // Extraer el primer dígito del código de sección
             $primerDigito = (int) substr($codigoActual, 0, 1);

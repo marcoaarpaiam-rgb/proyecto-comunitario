@@ -400,6 +400,18 @@
                                     <div>{{ equipoRevision.proyecto_comunidad?.pco_resumen || '—' }}</div>
                                 </div>
                             </div>
+                            <div class="col-12" v-if="equipoRevision.proyecto_comunidad?.pco_proceso_investigacion || equipoRevision.proyecto_comunidad?.pco_enfoque_investigacion">
+                                <div class="p-2 rounded border bg-light small">
+                                    <div class="fw-bold text-muted mb-1">Componente de Investigación</div>
+                                    <div><strong>Proceso:</strong> {{ equipoRevision.proyecto_comunidad?.pco_proceso_investigacion || '—' }} · <strong>Tipo:</strong> {{ equipoRevision.proyecto_comunidad?.pco_tipo_investigacion || '—' }}</div>
+                                    <div><strong>Enfoque:</strong> {{ equipoRevision.proyecto_comunidad?.pco_enfoque_investigacion || '—' }} · <strong>Metodología:</strong> {{ equipoRevision.proyecto_comunidad?.pco_metodologia_investigacion || '—' }}</div>
+                                </div>
+                            </div>
+                            <div class="col-12" v-if="equipoRevision.proyecto_comunidad?.pco_justificacion_duplicidad">
+                                <div class="alert alert-warning py-2 mb-0 small">
+                                    <strong>Justificación Técnica / Observación:</strong> {{ equipoRevision.proyecto_comunidad.pco_justificacion_duplicidad }}
+                                </div>
+                            </div>
                         </div>
 
                         <div class="mb-3">

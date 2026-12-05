@@ -117,7 +117,7 @@ class EquipoController extends Controller
                 ->with(['seccionesEstudiante' => fn($q) =>
                     $q->whereIn('ese_id_sec', $seccionesIds)->where('ese_status', true)
                 ])
-                ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso'])
+                ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso','usu_estado_academico','usu_habilitado_avance'])
                 ->map(function ($u) {
                     $u->sec_id = $u->seccionesEstudiante->first()?->ese_id_sec;
                     unset($u->seccionesEstudiante);
@@ -147,7 +147,7 @@ class EquipoController extends Controller
                 ->with(['seccionesEstudiante' => fn($q) =>
                     $q->where('ese_status', true)
                 ])
-                ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso'])
+                ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso','usu_estado_academico','usu_habilitado_avance'])
                 ->map(function ($u) {
                     $u->sec_id = $u->seccionesEstudiante->first()?->ese_id_sec;
                     unset($u->seccionesEstudiante);
@@ -1233,7 +1233,7 @@ class EquipoController extends Controller
                 $q->where('ein_status', true)
                 ->whereHas('equipo', fn($q2) => $q2->where('equ_status', true))
             )
-            ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso']);
+            ->get(['usu_id','usu_cedula','usu_primer_nombre','usu_primer_apellido','usu_tiene_acceso','usu_estado_academico','usu_habilitado_avance']);
 
         $equiposSec = \App\Models\Equipo::with([
             'seccion.trayecto','trayecto','integrantes.usuario',

@@ -4872,6 +4872,10 @@ const estudiantesDisponibles = (idActual) => {
 
     return (
         props.estudiantes?.filter((e) => {
+            const estAcad = (e.usu_estado_academico || "").toLowerCase();
+            if ((estAcad === "reprobado" || estAcad === "aplazado") && !e.usu_habilitado_avance) {
+                return false;
+            }
             if (sel.includes(e.usu_id)) return false;
             if (e.usu_id === idActual) return true;
             if (secId && e.sec_id && String(e.sec_id) !== String(secId)) {

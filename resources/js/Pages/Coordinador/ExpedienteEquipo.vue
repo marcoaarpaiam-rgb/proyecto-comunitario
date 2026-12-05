@@ -378,6 +378,22 @@
                                             ?.mpr_nombre
                                     }}</span>
                                 </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_proceso_investigacion">
+                                    <span class="info-label">Proceso de Investigación</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_proceso_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_tipo_investigacion">
+                                    <span class="info-label">Tipo de Investigación</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_tipo_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_enfoque_investigacion">
+                                    <span class="info-label">Enfoque</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border">{{ equipo.proyecto_comunidad.pco_enfoque_investigacion }}</span>
+                                </div>
+                                <div class="info-row" v-if="equipo.proyecto_comunidad.pco_metodologia_investigacion">
+                                    <span class="info-label">Metodología Empleada</span>
+                                    <span>{{ equipo.proyecto_comunidad.pco_metodologia_investigacion }}</span>
+                                </div>
                                 <div class="info-row" v-if="responsableComunidad">
                                     <span class="info-label">Responsable de la Comunidad</span>
                                     <span>

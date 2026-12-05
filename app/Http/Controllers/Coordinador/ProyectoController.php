@@ -32,10 +32,17 @@ class ProyectoController extends Controller
               ->whereHas('comunidad')
               ->get(),
             'equipos'      => Equipo::where('equ_status', true)
-                ->with(['seccion','trayecto'])->get(),
+                ->with(['seccion', 'trayecto', 'integrantes'])->get(),
             'secciones'    => \App\Models\Seccion::where('sec_status', true)->with('trayecto')->orderBy('sec_codigo')->get(),
             'trayectos'    => \App\Models\Trayecto::where('tra_status', true)->orderBy('tra_numero')->get(),
-            'comunidades'  => Comunidad::where('com_status', true)->get(),
+            'comunidades'  => Comunidad::where('com_status', true)
+                ->with([
+                    'proyectos.equipo.seccion',
+                    'proyectos.equipo.trayecto',
+                    'proyectos.equipo.integrantes',
+                    'proyectos.resultadoProyecto.estadoProyecto',
+                ])
+                ->get(),
             'tipos'        => TipoProyecto::where('tpr_status', true)->get(),
             'modalidades'  => ModalidadProyecto::where('mpr_status', true)->get(),
             'beneficiarios'=> TipoBeneficiario::where('tbe_status', true)->get(),
@@ -49,8 +56,13 @@ class ProyectoController extends Controller
             'pco_id_com'      => 'required|exists:comunidad,com_id',
             'pco_id_tpr'      => 'required|exists:tipo_proyecto,tpr_id',
             'pco_id_mpr'      => 'required|exists:modalidad_proyecto,mpr_id',
-            'pco_resumen'     => 'required|string|max:150',
-            'pco_fecha_limite'=> 'required|date|after:today',
+            'pco_resumen'                   => 'required|string|max:150',
+            'pco_proceso_investigacion'     => 'required|string|max:150',
+            'pco_tipo_investigacion'        => 'required|string|max:150',
+            'pco_enfoque_investigacion'     => 'required|in:Cuantitativo,Cualitativo',
+            'pco_metodologia_investigacion' => 'required|string|max:150',
+            'pco_id_pco_previo'             => 'nullable|exists:proyecto_comunidad,pco_id',
+            'pco_fecha_limite'              => 'required|date|after:today',
             'beneficiarios'   => 'sometimes|array',
             'beneficiarios.*.tbe_id'   => 'required|exists:tipo_beneficiario,tbe_id',
             'beneficiarios.*.cantidad' => 'required|integer|min:1|max:10000',
@@ -68,58 +80,46 @@ class ProyectoController extends Controller
             'beneficiarios.*.cantidad.integer' => 'La cantidad debe ser un número entero.',
         ]);
 
-        // Validación contra proyectos duplicados o similares en la misma comunidad con requerimiento de justificación
-        $equipoActual = Equipo::find($request->pco_id_equ);
-
-        $esAlfabetizacion = ($equipoActual && (int) $equipoActual->equ_id_tra === 1)
-            || str_contains(mb_strtolower((string) (TipoProyecto::where('tpr_id', $request->pco_id_tpr)->value('tpr_nombre') ?? ''), 'UTF-8'), 'alfabet');
-        if ($esAlfabetizacion) {
-            $yaTieneAlfabet = ProyectoComunidad::where('pco_id_com', (int) $request->pco_id_com)
-                ->where('pco_status', true)
-                ->where('pco_id_equ', '!=', $request->pco_id_equ)
-                ->where(function ($q) {
-                    $q->whereHas('equipo', fn($eq) => $eq->where('equ_status', true)->where('equ_id_tra', 1))
-                      ->orWhereHas('tipoProyecto', fn($tp) => $tp->whereRaw('LOWER(tpr_nombre) LIKE ?', ['%alfabet%']));
-                })
-                ->exists();
-            if ($yaTieneAlfabet) {
-                return back()->withErrors([
-                    'pco_id_com' => 'Esta comunidad ya tiene un proyecto de Alfabetización Tecnológica registrado. No se permite registrar otro proyecto de Alfabetización en la misma comunidad.',
-                ]);
-            }
-        }
-        $tituloActual = $equipoActual?->equ_titulo ?? '';
+        // Validación de reglas por modalidad + componente investigativo
+        $equipoActual = Equipo::findOrFail($request->pco_id_equ);
+        $trayNum = (int) ($equipoActual->equ_id_tra ?: ($equipoActual->trayecto?->tra_numero ?: 1));
         $justificacion = $request->justificacion_duplicidad ?? $request->pco_justificacion_duplicidad;
 
-        $verificacion = app(\App\Services\DetectorDuplicidadService::class)->verificarCoincidencia(
+        $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
             (int) $request->pco_id_com,
-            $tituloActual,
+            (int) $request->pco_id_mpr,
+            $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
             (int) $request->pco_id_equ,
-            (int) $request->pco_id_tpr,
-            $justificacion,
-            (int) $request->pco_id_mpr
+            $trayNum,
+            $justificacion
         );
 
-        if (!$verificacion['es_valido']) {
+        if (!$reglas['es_valido']) {
             return back()->withErrors([
-                'justificacion_duplicidad' => $verificacion['mensaje_error'],
-                'pco_id_com'               => $verificacion['mensaje_error'],
+                $reglas['campo_error'] ?? 'pco_id_com' => $reglas['mensaje_error'],
             ]);
         }
 
-        DB::transaction(function () use ($request, $equipoActual, $justificacion, &$proyecto) {
+        $pcoIdPrevioValidado = $reglas['pco_id_previo'];
+        $alertaAmarillaModalidad = $reglas['alerta_amarilla'];
+
+        DB::transaction(function () use ($request, $equipoActual, $justificacion, $pcoIdPrevioValidado, &$proyecto) {
             $trayNum = (int) ($equipoActual?->equ_id_tra ?: 1);
             $tprIdAuto = \App\Models\TipoProyecto::obtenerIdPorTrayecto($trayNum);
             $lineaNombreAuto = \App\Models\TipoProyecto::obtenerNombrePorTrayecto($trayNum);
 
             $proyecto = ProyectoComunidad::create([
-                'pco_id_equ'          => $request->pco_id_equ,
-                'pco_id_com'          => $request->pco_id_com,
-                'pco_id_tpr'          => $tprIdAuto,
-                'pco_id_mpr'          => $request->pco_id_mpr,
-                'pco_id_pco_previo'   => $request->pco_id_pco_previo,
-                'pco_resumen'         => $request->pco_resumen,
-                'pco_justificacion_duplicidad' => $justificacion,
+                'pco_id_equ'                     => $request->pco_id_equ,
+                'pco_id_com'                     => $request->pco_id_com,
+                'pco_id_tpr'                     => $tprIdAuto,
+                'pco_id_mpr'                     => $request->pco_id_mpr,
+                'pco_id_pco_previo'              => $pcoIdPrevioValidado,
+                'pco_resumen'                    => $request->pco_resumen,
+                'pco_proceso_investigacion'      => trim($request->pco_proceso_investigacion),
+                'pco_tipo_investigacion'         => trim($request->pco_tipo_investigacion),
+                'pco_enfoque_investigacion'      => $request->pco_enfoque_investigacion,
+                'pco_metodologia_investigacion'  => trim($request->pco_metodologia_investigacion),
+                'pco_justificacion_duplicidad'   => $justificacion,
                 'pco_area_comunidad'  => $request->pco_area_comunidad,
                 'pco_linea_investigacion' => $lineaNombreAuto,
                 'pco_fecha_limite'    => $request->pco_fecha_limite,
@@ -150,7 +150,11 @@ class ProyectoController extends Controller
             }
         });
 
-        return back()->with('success', 'Proyecto registrado correctamente y recorrido de evaluación inicializado.');
+        $redirect = back()->with('success', 'Proyecto registrado correctamente y recorrido de evaluación inicializado.');
+        if ($alertaAmarillaModalidad) {
+            $redirect->with('warning', $alertaAmarillaModalidad);
+        }
+        return $redirect;
     }
 
     public function update(Request $request, $id)

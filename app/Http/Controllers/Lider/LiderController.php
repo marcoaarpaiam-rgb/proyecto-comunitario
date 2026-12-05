@@ -473,7 +473,13 @@ class LiderController extends Controller
             'equipo'            => $equipo,
             'responsable'       => $responsable,
             'comunidades'       => \App\Models\Comunidad::where('com_status', true)
-                                    ->with(['tipoOrganizacion', 'proyectos.equipo'])
+                                    ->with([
+                                        'tipoOrganizacion',
+                                        'proyectos.equipo.seccion',
+                                        'proyectos.equipo.trayecto',
+                                        'proyectos.equipo.integrantes',
+                                        'proyectos.resultadoProyecto.estadoProyecto',
+                                    ])
                                     ->orderBy('com_nombre')->get(),
             'tiposOrganizacion' => \App\Models\TipoOrganizacion::where('tor_status', true)->orderBy('tor_nombre')->get(),
             'tiposProyecto'     => \App\Models\TipoProyecto::where('tpr_status', true)->orderBy('tpr_nombre')->get(),
@@ -504,35 +510,37 @@ class LiderController extends Controller
             'rco_cedula'                => 'required|string|max:20',
             'rco_telefono'              => 'required|string|max:25',
             'rco_cargo'                 => 'required|string|max:100',
-            'pco_resumen'               => 'required|string|min:10|max:255',
-            'pco_area_comunidad'        => 'nullable|string|max:150',
-            'pco_id_tpr'                => 'required|exists:tipo_proyecto,tpr_id',
-            'pco_id_mpr'                => 'required|exists:modalidad_proyecto,mpr_id',
-            'pco_id_pco_previo'         => 'nullable|exists:proyecto_comunidad,pco_id',
+            'pco_resumen'                    => 'required|string|min:10|max:255',
+            'pco_proceso_investigacion'      => 'required|string|max:150',
+            'pco_tipo_investigacion'         => 'required|string|max:150',
+            'pco_enfoque_investigacion'      => 'required|in:Cuantitativo,Cualitativo',
+            'pco_metodologia_investigacion'  => 'required|string|max:150',
+            'pco_area_comunidad'             => 'nullable|string|max:150',
+            'pco_id_tpr'                     => 'required|exists:tipo_proyecto,tpr_id',
+            'pco_id_mpr'                     => 'required|exists:modalidad_proyecto,mpr_id',
+            'pco_id_pco_previo'              => 'nullable|exists:proyecto_comunidad,pco_id',
         ], [
-            'pco_id_com.required_if'                => 'Debes seleccionar una comunidad del catálogo.',
-            'nueva_comunidad_nombre.required_if'    => 'El nombre de la nueva comunidad es obligatorio.',
-            'nueva_comunidad_ubicacion.required_if' => 'La ubicación de la nueva comunidad es obligatoria.',
-            'nueva_comunidad_tor.required_if'       => 'El tipo de organización es obligatorio.',
-            'rco_nombre.required'                   => 'El nombre del responsable comunitario es obligatorio.',
-            'rco_cedula.required'                   => 'La cédula del responsable comunitario es obligatoria.',
-            'rco_telefono.required'                 => 'El teléfono del responsable comunitario es obligatorio.',
-            'rco_cargo.required'                    => 'El cargo del responsable comunitario es obligatorio.',
-            'pco_resumen.required'                  => 'El resumen del proyecto es obligatorio.',
-            'pco_resumen.min'                       => 'El resumen debe tener al menos 10 caracteres.',
-            'pco_id_tpr.required'                   => 'La línea de investigación es obligatoria.',
-            'pco_id_mpr.required'                   => 'La modalidad del proyecto es obligatoria.',
+            'pco_id_com.required_if'                    => 'Debes seleccionar una comunidad del catálogo.',
+            'nueva_comunidad_nombre.required_if'        => 'El nombre de la nueva comunidad es obligatorio.',
+            'nueva_comunidad_ubicacion.required_if'     => 'La ubicación de la nueva comunidad es obligatoria.',
+            'nueva_comunidad_tor.required_if'           => 'El tipo de organización es obligatorio.',
+            'rco_nombre.required'                       => 'El nombre del responsable comunitario es obligatorio.',
+            'rco_cedula.required'                       => 'La cédula del responsable comunitario es obligatoria.',
+            'rco_telefono.required'                     => 'El teléfono del responsable comunitario es obligatorio.',
+            'rco_cargo.required'                        => 'El cargo del responsable comunitario es obligatorio.',
+            'pco_resumen.required'                      => 'El resumen del proyecto es obligatorio.',
+            'pco_resumen.min'                           => 'El resumen debe tener al menos 10 caracteres.',
+            'pco_proceso_investigacion.required'        => 'El proceso de investigación es obligatorio.',
+            'pco_tipo_investigacion.required'           => 'El tipo de investigación es obligatorio.',
+            'pco_enfoque_investigacion.required'        => 'El enfoque (Cuantitativo/Cualitativo) es obligatorio.',
+            'pco_enfoque_investigacion.in'              => 'El enfoque debe ser Cuantitativo o Cualitativo.',
+            'pco_metodologia_investigacion.required'    => 'La metodología empleada es obligatoria.',
+            'pco_id_tpr.required'                       => 'La línea de investigación es obligatoria.',
+            'pco_id_mpr.required'                       => 'La modalidad del proyecto es obligatoria.',
         ]);
 
-        if ($request->modo_comunidad === 'nueva') {
-            $nombreComLower = mb_strtolower(trim($request->nueva_comunidad_nombre), 'UTF-8');
-            $comunidadDuplicada = \App\Models\Comunidad::whereRaw('LOWER(TRIM(com_nombre)) = ?', [$nombreComLower])->exists();
-            if ($comunidadDuplicada) {
-                return back()->withErrors([
-                    'nueva_comunidad_nombre' => 'Ya existe una comunidad registrada con ese nombre en el catálogo. Selecciónala del listado existente.',
-                ]);
-            }
-        }
+        $alertaAmarillaModalidad = null;
+        $pcoIdPrevioValidado = null;
 
         if ($request->modo_comunidad === 'nueva') {
             $nombreComLower = mb_strtolower(trim($request->nueva_comunidad_nombre), 'UTF-8');
@@ -543,28 +551,26 @@ class LiderController extends Controller
                 ]);
             }
         } elseif (!empty($request->pco_id_com)) {
-            $esAlfabetizacionEquipo = ((int) $equipo->equ_id_tra === 1)
-                || str_contains(mb_strtolower((string) (\App\Models\TipoProyecto::where('tpr_id', $request->pco_id_tpr)->value('tpr_nombre') ?? ''), 'UTF-8'), 'alfabet');
+            $trayectoNum = (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1));
+            $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
+                (int) $request->pco_id_com,
+                (int) $request->pco_id_mpr,
+                $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
+                (int) $equipo->equ_id,
+                $trayectoNum,
+                $request->pco_justificacion_duplicidad
+            );
 
-            if ($esAlfabetizacionEquipo) {
-                $yaTieneAlfabetizacion = \App\Models\ProyectoComunidad::where('pco_id_com', (int) $request->pco_id_com)
-                    ->where('pco_status', true)
-                    ->where('pco_id_equ', '!=', $equipo->equ_id)
-                    ->where(function ($q) {
-                        $q->whereHas('equipo', fn($eq) => $eq->where('equ_status', true)->where('equ_id_tra', 1))
-                          ->orWhereHas('tipoProyecto', fn($tp) => $tp->whereRaw('LOWER(tpr_nombre) LIKE ?', ['%alfabet%']));
-                    })
-                    ->exists();
-
-                if ($yaTieneAlfabetizacion) {
-                    return back()->withErrors([
-                        'pco_id_com' => 'Esta comunidad ya tiene un proyecto de Alfabetización Tecnológica registrado. No se permite registrar otro proyecto de Alfabetización en la misma comunidad.',
-                    ]);
-                }
+            if (!$reglas['es_valido']) {
+                return back()->withErrors([
+                    $reglas['campo_error'] ?? 'pco_id_com' => $reglas['mensaje_error'],
+                ]);
             }
+            $pcoIdPrevioValidado = $reglas['pco_id_previo'];
+            $alertaAmarillaModalidad = $reglas['alerta_amarilla'];
         }
 
-        \DB::transaction(function () use ($request, $equipo, $lider) {
+        \DB::transaction(function () use ($request, $equipo, $lider, $pcoIdPrevioValidado) {
             if ($request->modo_comunidad === 'nueva') {
                 $comunidad = \App\Models\Comunidad::create([
                     'com_nombre'         => trim($request->nueva_comunidad_nombre),
@@ -626,14 +632,18 @@ class LiderController extends Controller
 
             // Crear o actualizar el proyecto del equipo como "Pendiente de Aprobación Docente"
             $datosPco = [
-                'pco_id_com'             => $comunidadId,
-                'pco_id_tpr'             => $tprIdAuto,
-                'pco_linea_investigacion'=> $lineaNombreAuto,
-                'pco_id_mpr'             => $request->pco_id_mpr,
-                'pco_id_pco_previo'      => $request->pco_id_pco_previo ?: null,
-                'pco_justificacion_duplicidad' => $request->pco_justificacion_duplicidad ? trim($request->pco_justificacion_duplicidad) : null,
-                'pco_resumen'            => trim($request->pco_resumen),
-                'pco_area_comunidad'     => trim((string) ($request->pco_area_comunidad ?? '')),
+                'pco_id_com'                     => $comunidadId,
+                'pco_id_tpr'                     => $tprIdAuto,
+                'pco_linea_investigacion'        => $lineaNombreAuto,
+                'pco_id_mpr'                     => $request->pco_id_mpr,
+                'pco_id_pco_previo'              => $pcoIdPrevioValidado,
+                'pco_justificacion_duplicidad'   => $request->pco_justificacion_duplicidad ? trim($request->pco_justificacion_duplicidad) : null,
+                'pco_resumen'                    => trim($request->pco_resumen),
+                'pco_proceso_investigacion'      => trim($request->pco_proceso_investigacion),
+                'pco_tipo_investigacion'         => trim($request->pco_tipo_investigacion),
+                'pco_enfoque_investigacion'      => $request->pco_enfoque_investigacion,
+                'pco_metodologia_investigacion'  => trim($request->pco_metodologia_investigacion),
+                'pco_area_comunidad'             => trim((string) ($request->pco_area_comunidad ?? '')),
                 'pco_fecha_limite'       => $equipo->proyectoComunidad?->pco_fecha_limite ?: now()->addMonths(6)->toDateString(),
                 'pco_comunidad_aprobada' => false,
                 'pco_estado_postulacion' => 'pendiente_aprobacion',
@@ -672,7 +682,11 @@ class LiderController extends Controller
             }
         });
 
-        return back()->with('success', 'Postulación comunitaria enviada exitosamente. Estado actual: Pendiente de Aprobación Docente.');
+        $redirect = back()->with('success', 'Postulación comunitaria enviada exitosamente. Estado actual: Pendiente de Aprobación Docente.');
+        if ($alertaAmarillaModalidad) {
+            $redirect->with('warning', $alertaAmarillaModalidad);
+        }
+        return $redirect;
     }
     public function descargarCarta($id)
     {

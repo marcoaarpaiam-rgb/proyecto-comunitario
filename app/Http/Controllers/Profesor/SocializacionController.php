@@ -426,6 +426,21 @@ class SocializacionController extends Controller
                 $estadoId = \App\Models\EstadoProyecto::where('epr_nombre', $estadoNombre)->value('epr_id')
                     ?? ($request->soc_aprobado ? 1 : 2);
 
+                if (!$request->soc_aprobado) {
+                    $proyecto->update([
+                        'pco_cerrado_aplazado'   => true,
+                        'pco_estado_postulacion' => 'aplazado_cerrado',
+                    ]);
+                    $integrantesIds = \App\Models\EquipoIntegrante::where('ein_id_equ', $soc->soc_id_equ)
+                        ->where('ein_status', true)
+                        ->pluck('ein_id_usu');
+                    if ($integrantesIds->isNotEmpty()) {
+                        \App\Models\Usuario::whereIn('usu_id', $integrantesIds)
+                            ->where('usu_habilitado_avance', false)
+                            ->update(['usu_estado_academico' => 'aplazado']);
+                    }
+                }
+
                 \App\Models\ResultadoProyecto::updateOrCreate(
                     ['rpr_id_pco' => $proyecto->pco_id],
                     [

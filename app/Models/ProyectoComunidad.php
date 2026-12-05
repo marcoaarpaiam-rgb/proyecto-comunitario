@@ -12,6 +12,10 @@ class ProyectoComunidad extends Model
 
     protected $fillable = [
         'pco_resumen',
+        'pco_proceso_investigacion',
+        'pco_tipo_investigacion',
+        'pco_enfoque_investigacion',
+        'pco_metodologia_investigacion',
         'pco_justificacion_duplicidad',
         'pin_defensa',
         'token_jurado',
@@ -23,6 +27,7 @@ class ProyectoComunidad extends Model
         'pco_fecha_aprobacion',
         'pco_comunidad_aprobada',
         'pco_estado_postulacion',
+        'pco_cerrado_aplazado',
         'pco_status',
         'pco_created_at',
         'pco_updated_at',
@@ -38,6 +43,7 @@ class ProyectoComunidad extends Model
 
     protected $casts = [
         'pco_comunidad_aprobada' => 'boolean',
+        'pco_cerrado_aplazado'   => 'boolean',
         'pco_status'             => 'boolean',
         'pco_entregado_a_tiempo' => 'boolean',
     ];

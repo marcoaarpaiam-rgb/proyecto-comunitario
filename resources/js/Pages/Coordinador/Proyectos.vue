@@ -482,6 +482,95 @@
                                         {{ errores.pco_id_mpr }}
                                     </div>
                                 </div>
+
+                                <!-- Alerta amarilla Trayecto I (Alfabetización) -->
+                                <div v-if="alertaAmarillaNuevoTrayecto1" class="col-12">
+                                    <div class="alert alert-warning border-warning mb-0 small">
+                                        <div class="fw-bold mb-1">
+                                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                            Atención: Esta comunidad ya tiene proyectos registrados
+                                        </div>
+                                        <div>{{ alertaAmarillaNuevoTrayecto1 }}</div>
+                                    </div>
+                                </div>
+
+                                <!-- Bloqueo estricto Trayectos II-IV modalidad Nuevo -->
+                                <div v-if="bloqueoNuevoSoftware" class="col-12">
+                                    <div class="alert alert-danger mb-0 small">
+                                        <i class="bi bi-shield-x me-1"></i>
+                                        <strong>Bloqueado:</strong> {{ bloqueoNuevoSoftware }}
+                                    </div>
+                                </div>
+
+                                <!-- Selector de Proyecto Previo (Continuación / Reingeniería / Reactivación) -->
+                                <div v-if="requiereProyectoPrevio" class="col-12">
+                                    <label class="form-label fw-semibold">
+                                        Proyecto Previo Relacionado <span class="text-danger">*</span>
+                                        <small class="text-muted ms-1">({{ etiquetaFiltroProyectoPrevio }})</small>
+                                    </label>
+                                    <SelectBuscable
+                                        v-model="form.pco_id_pco_previo"
+                                        :options="opcionesProyectosPrevios"
+                                        :has-error="!!errores.pco_id_pco_previo"
+                                        placeholder="Seleccionar proyecto previo..."
+                                    />
+                                    <div v-if="errores.pco_id_pco_previo" class="invalid-feedback d-block">{{ errores.pco_id_pco_previo }}</div>
+                                    <div v-if="bloqueoIntegranteAplazado" class="alert alert-danger mt-2 mb-0 small">
+                                        <i class="bi bi-person-x-fill me-1"></i>
+                                        <strong>Bloqueado:</strong> {{ bloqueoIntegranteAplazado }}
+                                    </div>
+                                </div>
+
+                                <!-- Justificación técnica Reingeniería -->
+                                <div v-if="esReingenieria" class="col-12">
+                                    <label class="form-label fw-semibold">
+                                        Justificación Técnica de Reingeniería <span class="text-danger">*</span>
+                                    </label>
+                                    <textarea
+                                        v-model="form.pco_justificacion_duplicidad"
+                                        class="form-control"
+                                        :class="{ 'is-invalid': errores.pco_justificacion_duplicidad }"
+                                        rows="2"
+                                        minlength="15"
+                                        placeholder="Justificación técnica de la reingeniería (mín. 15 caracteres)..."
+                                    ></textarea>
+                                    <div v-if="errores.pco_justificacion_duplicidad" class="invalid-feedback">{{ errores.pco_justificacion_duplicidad }}</div>
+                                </div>
+
+                                <!-- Componente de Investigación -->
+                                <div class="col-12">
+                                    <div class="p-2 px-3 rounded border bg-light">
+                                        <div class="fw-bold small text-uppercase text-muted mb-2">
+                                            <i class="bi bi-journal-text text-danger me-1"></i>Componente de Investigación *
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-md-6">
+                                                <label class="form-label small fw-semibold mb-1">Proceso de Investigación *</label>
+                                                <input v-model="form.pco_proceso_investigacion" type="text" class="form-control form-control-sm" :class="{ 'is-invalid': errores.pco_proceso_investigacion }" maxlength="150" placeholder="Ej. Investigación Acción Participativa" required />
+                                                <div v-if="errores.pco_proceso_investigacion" class="invalid-feedback">{{ errores.pco_proceso_investigacion }}</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label small fw-semibold mb-1">Tipo de Investigación *</label>
+                                                <input v-model="form.pco_tipo_investigacion" type="text" class="form-control form-control-sm" :class="{ 'is-invalid': errores.pco_tipo_investigacion }" maxlength="150" placeholder="Ej. Descriptiva / Tecnológica" required />
+                                                <div v-if="errores.pco_tipo_investigacion" class="invalid-feedback">{{ errores.pco_tipo_investigacion }}</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label small fw-semibold mb-1">Enfoque *</label>
+                                                <select v-model="form.pco_enfoque_investigacion" class="form-select form-select-sm" :class="{ 'is-invalid': errores.pco_enfoque_investigacion }" required>
+                                                    <option value="">Seleccionar...</option>
+                                                    <option value="Cuantitativo">Cuantitativo</option>
+                                                    <option value="Cualitativo">Cualitativo</option>
+                                                </select>
+                                                <div v-if="errores.pco_enfoque_investigacion" class="invalid-feedback">{{ errores.pco_enfoque_investigacion }}</div>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label small fw-semibold mb-1">Metodología Empleada *</label>
+                                                <input v-model="form.pco_metodologia_investigacion" type="text" class="form-control form-control-sm" :class="{ 'is-invalid': errores.pco_metodologia_investigacion }" maxlength="150" placeholder="Ej. Scrum / RUP / Cascada" required />
+                                                <div v-if="errores.pco_metodologia_investigacion" class="invalid-feedback">{{ errores.pco_metodologia_investigacion }}</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="col-md-6">
                                     <label class="form-label fw-semibold"
                                         >Fecha Límite
@@ -795,11 +884,80 @@ const form = ref({
     pco_id_com: "",
     pco_id_tpr: "",
     pco_id_mpr: "",
+    pco_id_pco_previo: "",
     pco_resumen: "",
+    pco_proceso_investigacion: "",
+    pco_tipo_investigacion: "",
+    pco_enfoque_investigacion: "",
+    pco_metodologia_investigacion: "",
     pco_fecha_limite: "",
     pco_justificacion_duplicidad: "",
     justificacion_duplicidad: "",
     beneficiarios: [],
+});
+
+const modalidadSelNombre = computed(() => {
+    const m = (props.modalidades || []).find((x) => String(x.mpr_id) === String(form.value.pco_id_mpr));
+    return (m?.mpr_nombre || "").toLowerCase();
+});
+const esContinuacion = computed(() => modalidadSelNombre.value.includes("continuaci"));
+const esReingenieria = computed(() => modalidadSelNombre.value.includes("reingenier"));
+const esReactivacionAplazado = computed(() => modalidadSelNombre.value.includes("reactivaci") && modalidadSelNombre.value.includes("aplazado"));
+const esReactivacionNoPres = computed(() => modalidadSelNombre.value.includes("reactivaci") && modalidadSelNombre.value.includes("no presentado"));
+const esNuevoModalidad = computed(() => !!form.value.pco_id_mpr && !esContinuacion.value && !esReingenieria.value && !esReactivacionAplazado.value && !esReactivacionNoPres.value);
+const requiereProyectoPrevio = computed(() => esContinuacion.value || esReingenieria.value || esReactivacionAplazado.value || esReactivacionNoPres.value);
+
+const comSelObj = computed(() => (props.comunidades || []).find((c) => String(c.com_id) === String(form.value.pco_id_com)));
+const otrosProyectosCom = computed(() =>
+    (comSelObj.value?.proyectos || []).filter((p) => p.pco_status !== false && String(p.pco_id_equ) !== String(form.value.pco_id_equ))
+);
+const etiquetaFiltroProyectoPrevio = computed(() => {
+    if (esContinuacion.value || esReingenieria.value) return "Solo Proyectos Aprobados";
+    if (esReactivacionAplazado.value) return "Solo Proyectos Aplazados";
+    if (esReactivacionNoPres.value) return "Solo Proyectos No Presentados";
+    return "";
+});
+const proyectosPreviosFiltrados = computed(() =>
+    otrosProyectosCom.value.filter((p) => {
+        const est = (p.resultado_proyecto?.estado_proyecto?.epr_nombre || "").toLowerCase();
+        if (esContinuacion.value || esReingenieria.value) return est.includes("aprobado");
+        if (esReactivacionAplazado.value) return Boolean(p.pco_cerrado_aplazado) || est.includes("aplazado") || est.includes("reprobado");
+        if (esReactivacionNoPres.value) return est.includes("no presentado");
+        return false;
+    })
+);
+const opcionesProyectosPrevios = computed(() => [
+    { value: "", label: "Seleccionar proyecto previo..." },
+    ...proyectosPreviosFiltrados.value.map((p) => ({
+        value: String(p.pco_id),
+        label: `${p.equipo?.equ_codigo || "S/C"} — ${p.equipo?.equ_titulo || "Proyecto"} (Sec. ${p.equipo?.seccion?.sec_codigo || "—"})`,
+    })),
+]);
+const alertaAmarillaNuevoTrayecto1 = computed(() => {
+    if (!esNuevoModalidad.value || trayectoNumeroForm.value !== 1 || !comSelObj.value) return "";
+    const activos = otrosProyectosCom.value.filter((p) => !p.pco_cerrado_aplazado);
+    if (activos.length === 0) return "";
+    return activos.map((p) => `${p.equipo?.equ_codigo || "S/C"} (Sec. ${p.equipo?.seccion?.sec_codigo || "—"}): ${p.equipo?.equ_titulo || "Proyecto"}`).join(" | ");
+});
+const bloqueoNuevoSoftware = computed(() => {
+    if (!esNuevoModalidad.value || trayectoNumeroForm.value < 2 || !comSelObj.value) return "";
+    const conf = otrosProyectosCom.value.find((p) => {
+        if (p.pco_cerrado_aplazado) return false;
+        const tra = Number(p.equipo?.equ_id_tra || p.equipo?.trayecto?.tra_numero || 0);
+        if (tra > 0 && tra < 2) return false;
+        const est = (p.resultado_proyecto?.estado_proyecto?.epr_nombre || "").toLowerCase();
+        if (est.includes("aplazado") || est.includes("no presentado")) return false;
+        return Boolean(p.equipo?.equ_status) || est.includes("aprobado") || Boolean(p.pco_comunidad_aprobada);
+    });
+    return conf ? `Esta comunidad ya tiene un proyecto de Software activo o aprobado (${conf.equipo?.equ_codigo || "Existente"}).` : "";
+});
+const bloqueoIntegranteAplazado = computed(() => {
+    if (!esReactivacionAplazado.value || !form.value.pco_id_pco_previo || !equipoSeleccionadoForm.value) return "";
+    const prev = proyectosPreviosFiltrados.value.find((p) => String(p.pco_id) === String(form.value.pco_id_pco_previo));
+    if (!prev) return "";
+    const prevIds = (prev.equipo?.integrantes || []).map((i) => i.ein_id_usu);
+    const actuales = (equipoSeleccionadoForm.value.integrantes || []).filter((i) => i.ein_status !== false && prevIds.includes(i.ein_id_usu));
+    return actuales.length > 0 ? "Un proyecto aplazado no puede ser retomado por integrantes del equipo anterior." : "";
 });
 const errores = ref({});
 const loading = ref(false);
