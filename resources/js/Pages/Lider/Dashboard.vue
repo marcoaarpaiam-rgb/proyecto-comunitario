@@ -109,13 +109,14 @@
                                 v-for="n in notificaciones"
                                 :key="n.not_id"
                                 class="p-2 border-bottom"
+                                :class="{ 'border-start border-4 border-danger': !n.not_leida }"
                                 :style="{
                                     background: n.not_leida ? 'transparent' : 'rgba(220, 53, 69, 0.08)',
-                                    cursor: n.not_leida ? 'default' : 'pointer',
+                                    cursor: n.not_url || !n.not_leida ? 'pointer' : 'default',
                                     transition: 'background 0.2s'
                                 }"
                                 @click="marcarLeida(n)"
-                                :title="n.not_leida ? '' : 'Clic para marcar como leída'"
+                                :title="n.not_url ? 'Clic para ir al módulo correspondiente' : (n.not_leida ? '' : 'Clic para marcar como leída')"
                             >
                                 <div class="d-flex align-items-start gap-2">
                                     <i class="bi bi-bell-fill text-danger mt-1 flex-shrink-0"></i>
@@ -125,6 +126,7 @@
                                             {{ n.not_fecha_generacion ? String(n.not_fecha_generacion).slice(0, 16).replace('T', ' ') : '' }}
                                         </small>
                                     </div>
+                                    <i v-if="n.not_url" class="bi bi-arrow-right-circle text-muted mt-1 flex-shrink-0" title="Ir al módulo"></i>
                                     <span v-if="!n.not_leida" class="badge bg-danger rounded-circle p-1" style="width: 8px; height: 8px;" title="No leída"></span>
                                 </div>
                             </div>
@@ -807,12 +809,16 @@ const marcarTodasLeidas = async () => {
 };
 
 const marcarLeida = async (n) => {
-    if (n.not_leida) return;
-    try {
-        await window.axios.post(`/notificaciones/${n.not_id}/leer`);
-        n.not_leida = true;
-        notifNoLeidas.value = Math.max(0, notifNoLeidas.value - 1);
-    } catch (e) {}
+    if (!n.not_leida) {
+        try {
+            await window.axios.post(`/notificaciones/${n.not_id}/leer`);
+            n.not_leida = true;
+            notifNoLeidas.value = Math.max(0, notifNoLeidas.value - 1);
+        } catch (e) {}
+    }
+    if (n.not_url) {
+        router.visit(n.not_url);
+    }
 };
 
 onMounted(() => {

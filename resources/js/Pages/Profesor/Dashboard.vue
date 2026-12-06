@@ -115,12 +115,13 @@
                                 v-for="n in listaNotificaciones"
                                 :key="n.not_id"
                                 class="notif-item"
+                                :class="{ 'border-start border-4 border-danger': !n.not_leida }"
                                 :style="{
-                                    background: !n.not_leida ? 'rgba(220,53,69,.06)' : 'transparent',
-                                    cursor: !n.not_leida ? 'pointer' : 'default'
+                                    background: !n.not_leida ? 'rgba(220,53,69,.08)' : 'transparent',
+                                    cursor: n.not_url || !n.not_leida ? 'pointer' : 'default'
                                 }"
                                 @click="marcarLeida(n)"
-                                :title="!n.not_leida ? 'Clic para marcar como leída' : ''"
+                                :title="n.not_url ? 'Clic para ir al módulo correspondiente' : (!n.not_leida ? 'Clic para marcar como leída' : '')"
                             >
                                 <div class="d-flex align-items-start gap-2">
                                     <div
@@ -569,12 +570,16 @@ const marcarTodasLeidas = async () => {
 };
 
 const marcarLeida = async (n) => {
-    if (n.not_leida) return;
-    try {
-        await window.axios.post(`/notificaciones/${n.not_id}/leer`);
-        n.not_leida = true;
-        notifNoLeidas.value = Math.max(0, notifNoLeidas.value - 1);
-    } catch (e) {}
+    if (!n.not_leida) {
+        try {
+            await window.axios.post(`/notificaciones/${n.not_id}/leer`);
+            n.not_leida = true;
+            notifNoLeidas.value = Math.max(0, notifNoLeidas.value - 1);
+        } catch (e) {}
+    }
+    if (n.not_url) {
+        router.visit(n.not_url);
+    }
 };
 
 onMounted(() => {

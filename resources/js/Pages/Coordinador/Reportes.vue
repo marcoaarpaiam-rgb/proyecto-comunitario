@@ -125,6 +125,72 @@
                     </div>
                 </div>
 
+                <!-- Segunda fila: No Presentados, Entregables, Puntos de Control y Comunidades -->
+                <div class="row g-3 mt-1">
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon si-s">
+                                <i class="bi bi-person-x"></i>
+                            </div>
+                            <div>
+                                <div class="stat-num">
+                                    {{ resumenGeneral.no_presentados ?? 0 }}
+                                </div>
+                                <div class="stat-label">No Presentados</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon si-b">
+                                <i class="bi bi-file-earmark-check"></i>
+                            </div>
+                            <div>
+                                <div class="stat-num">
+                                    {{ resumenGeneral.total_entregables ?? 0 }}
+                                </div>
+                                <div class="stat-label">Entregables</div>
+                                <div class="small text-muted" style="font-size: 0.72rem;">
+                                    <span class="text-success">{{ resumenGeneral.entregables_aprobados ?? 0 }} Aprob.</span> ·
+                                    <span class="text-danger">{{ resumenGeneral.entregables_rechazados ?? 0 }} Rech.</span> ·
+                                    <span>{{ resumenGeneral.entregables_pendientes ?? 0 }} Pend.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon si-g">
+                                <i class="bi bi-flag-fill"></i>
+                            </div>
+                            <div>
+                                <div class="stat-num">
+                                    {{ resumenGeneral.total_puntos_control ?? 0 }}
+                                </div>
+                                <div class="stat-label">Puntos de Control</div>
+                                <div class="small text-muted" style="font-size: 0.72rem;">
+                                    <span class="text-success">{{ resumenGeneral.puntos_control_aprobados ?? 0 }} Cump.</span> ·
+                                    <span class="text-danger">{{ resumenGeneral.puntos_control_rechazados ?? 0 }} No Cump.</span> ·
+                                    <span>{{ resumenGeneral.puntos_control_pendientes ?? 0 }} Pend.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="stat-card">
+                            <div class="stat-icon si-r">
+                                <i class="bi bi-geo-alt-fill"></i>
+                            </div>
+                            <div>
+                                <div class="stat-num">
+                                    {{ resumenGeneral.total_comunidades ?? 0 }}
+                                </div>
+                                <div class="stat-label">Comunidades Vinculadas</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Reporte por sección -->
                 <div class="sc mb-4">
                     <div class="sh">

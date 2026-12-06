@@ -312,6 +312,29 @@ class SocializacionController extends Controller
             ]
         );
 
+        // Copiar integrantes habilitados desde Pre-Socialización (excluyendo los que quedaron fuera / No Apto)
+        $noAptosPreSocIds = IntegranteSocializacion::where('iso_id_soc', $preSocAprobada->soc_id)
+            ->where('iso_avanza', false)
+            ->pluck('iso_id_usu')
+            ->toArray();
+
+        $integrantesActivos = \App\Models\EquipoIntegrante::where('ein_id_equ', $equipo->equ_id)
+            ->where('ein_status', true)
+            ->get();
+
+        foreach ($integrantesActivos as $int) {
+            $estaHabilitado = !in_array($int->ein_id_usu, $noAptosPreSocIds, true);
+            IntegranteSocializacion::updateOrCreate(
+                ['iso_id_soc' => $soc->soc_id, 'iso_id_usu' => $int->ein_id_usu],
+                [
+                    'iso_asistio'        => $estaHabilitado,
+                    'iso_avanza'         => $estaHabilitado,
+                    'iso_justificacion'  => $estaHabilitado ? null : 'Bloqueado en Pre-Socialización (No Apto / No Presentado).',
+                    'iso_id_usu_created' => auth()->id(),
+                ]
+            );
+        }
+
         // Asegurar ProyectoComunidad, recorrido y PIN de defensa
         $proyecto = $equipo->proyectoComunidad;
         if (!$proyecto) {
@@ -351,15 +374,11 @@ class SocializacionController extends Controller
         $esPreSoc = ($soc->tipoSocializacion?->tso_orden === 1);
 
         $request->validate([
+            'modo_evaluacion'           => 'nullable|in:equipo,individual',
             'soc_apto'                  => 'nullable|boolean',
             'soc_aprobado'              => 'nullable|boolean',
-            'soc_observaciones_no_apto' => $esPreSoc && $request->soc_apto === false
-                ? 'required|string|min:5'
-                : 'nullable|string',
+            'soc_observaciones_no_apto' => 'nullable|string',
             'soc_observaciones'         => 'nullable|string',
-        ], [
-            'soc_observaciones_no_apto.required' => 'Debe registrar las observaciones obligatorias para subsanar cuando el dictamen es No Apto.',
-            'soc_observaciones_no_apto.min'      => 'Las observaciones de subsanación deben tener al menos 5 caracteres.',
         ]);
 
         $this->autorizarEquipoId($soc->soc_id_equ);
@@ -371,17 +390,47 @@ class SocializacionController extends Controller
         if ($yaEvaluada) {
             return back()->withErrors(['error' => 'Esta socialización ya cuenta con un resultado registrado y no puede ser modificada.']);
         }
-        
+
+        $modoEval = $request->input('modo_evaluacion', 'equipo');
+        $integrantesInput = $request->input('integrantes', []);
+        $socAptoFinal = $request->soc_apto;
+
+        if ($esPreSoc && $modoEval === 'individual' && is_array($integrantesInput) && count($integrantesInput) > 0) {
+            $algunoAvanza = false;
+            foreach ($integrantesInput as $idx => $int) {
+                $asistio = isset($int['asistio']) ? (bool) $int['asistio'] : true;
+                $avanza = $asistio ? (bool) ($int['avanza'] ?? true) : false;
+                $justif = trim((string) ($int['justificacion'] ?? $int['observaciones'] ?? ''));
+
+                if (!$avanza && mb_strlen($justif, 'UTF-8') < 5) {
+                    $nomInt = $int['nombre'] ?? ('Estudiante #' . ($idx + 1));
+                    return back()->withErrors([
+                        'integrantes' => "Debe ingresar una observación obligatoria (mín. 5 caracteres) para {$nomInt} al no pasar a Socialización Final.",
+                    ]);
+                }
+                if ($avanza) {
+                    $algunoAvanza = true;
+                }
+            }
+            $socAptoFinal = $algunoAvanza;
+        } elseif ($esPreSoc && $socAptoFinal === false) {
+            if (mb_strlen(trim((string) $request->soc_observaciones_no_apto), 'UTF-8') < 5) {
+                return back()->withErrors([
+                    'soc_observaciones_no_apto' => 'Debe registrar las observaciones obligatorias para subsanar cuando el dictamen es No Apto (mínimo 5 caracteres).',
+                ]);
+            }
+        }
+
         $soc->update([
-            'soc_apto'                  => $request->soc_apto,
+            'soc_apto'                  => $socAptoFinal,
             'soc_aprobado'              => $request->soc_aprobado,
             'soc_observaciones_no_apto' => $request->soc_observaciones_no_apto,
             'soc_observaciones'         => $request->soc_observaciones,
             'soc_id_usu_updated'        => auth()->id(),
         ]);
 
-        // Si es Pre-Socialización y resultó Apto, congelar la ponderación del 40% del Semestre Impar en recorrido_evaluacion_semestral
-        if ($esPreSoc && $request->boolean('soc_apto') && $soc->equipo?->proyectoComunidad) {
+        // Si es Pre-Socialización y resultó Apto (al menos un estudiante), congelar el 40% del Semestre Impar
+        if ($esPreSoc && (bool) $socAptoFinal && $soc->equipo?->proyectoComunidad) {
             $pcoId = $soc->equipo->proyectoComunidad->pco_id;
             app(\App\Services\EvaluacionTrayectoService::class)->inicializarRecorridoProyecto(
                 (int) $pcoId,
@@ -402,18 +451,30 @@ class SocializacionController extends Controller
         // Actualizar asistencia y avance de integrantes
         foreach ($request->integrantes ?? [] as $int) {
             $asistio = isset($int['asistio']) ? (bool)$int['asistio'] : true;
-            // Regla UPTP: si no asiste a la pre-socialización o socialización, reprueba/no avanza automáticamente
-            $avanza = $asistio ? (bool)($int['avanza'] ?? true) : false;
+            // Si es modo equipo y el equipo fue No Apto, o no asistió, no avanza
+            if ($esPreSoc && $modoEval === 'equipo' && $socAptoFinal === false) {
+                $avanza = false;
+            } else {
+                $avanza = $asistio ? (bool)($int['avanza'] ?? true) : false;
+            }
 
             IntegranteSocializacion::updateOrCreate(
                 ['iso_id_soc' => $soc->soc_id, 'iso_id_usu' => $int['usu_id']],
                 [
-                    'iso_asistio'       => $asistio,
-                    'iso_avanza'        => $avanza,
-                    'iso_justificacion' => $int['justificacion'] ?? ($int['observaciones'] ?? null),
+                    'iso_asistio'        => $asistio,
+                    'iso_avanza'         => $avanza,
+                    'iso_justificacion'  => $int['justificacion'] ?? ($int['observaciones'] ?? null),
                     'iso_id_usu_created' => auth()->id(),
                 ]
             );
+
+            // Si en Pre-Socialización individual un estudiante quedó fuera (No Apto / No Presentado),
+            // bloquear su avance sin frenar a los compañeros que sí aprobaron
+            if ($esPreSoc && !$avanza) {
+                \App\Models\Usuario::where('usu_id', $int['usu_id'])
+                    ->where('usu_habilitado_avance', false)
+                    ->update(['usu_estado_academico' => 'aplazado']);
+            }
         }
 
         // Si es socialización final y fue aprobada, procesar resultado de proyecto automáticamente

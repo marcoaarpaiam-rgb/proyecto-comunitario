@@ -50,19 +50,36 @@ class ReporteController extends Controller
     {
         $resultados = ResultadoProyecto::with('estadoProyecto')->get();
         $totalEquipos = Equipo::where('equ_status', true)->count();
+
+        $totalPuntos = \App\Models\PuntoControl::where('puc_status', true)->count();
+        $puntosAprobados = \App\Models\PuntoControl::where('puc_status', true)
+            ->whereHas('seguimientos', fn($q) => $q->where('seq_cumplido', true))
+            ->count();
+        $puntosRechazados = \App\Models\PuntoControl::where('puc_status', true)
+            ->whereHas('seguimientos', fn($q) => $q->where('seq_cumplido', false))
+            ->count();
+        $puntosPendientes = max(0, $totalPuntos - $puntosAprobados - $puntosRechazados);
+
         return [
-            'total_equipos'   => $totalEquipos,
-            'aprobados'       => $resultados->filter(fn($r) =>
-                $r->estadoProyecto?->epr_nombre === 'Aprobado')->count(),
-            'aplazados'       => $resultados->filter(fn($r) =>
-                $r->estadoProyecto?->epr_nombre === 'Aplazado')->count(),
-            'no_presentados'  => $resultados->filter(fn($r) =>
-                $r->estadoProyecto?->epr_nombre === 'No Presentado')->count(),
-            'sin_resultado'   => $totalEquipos - $resultados->count(),
-            'total_comunidades' => Comunidad::where('com_status', true)->count(),
-            'total_entregables' => Entregable::where('entr_status', true)->count(),
-            'entregables_aprobados' => Entregable::where('entr_aprobado', true)->count(),
-            'socializaciones_aptas' => Socializacion::where('soc_apto', true)->count(),
+            'total_equipos'             => $totalEquipos,
+            'aprobados'                 => $resultados->filter(fn($r) =>
+                str_contains(mb_strtolower($r->estadoProyecto?->epr_nombre ?? '', 'UTF-8'), 'aprobado'))->count(),
+            'aplazados'                 => $resultados->filter(fn($r) =>
+                str_contains(mb_strtolower($r->estadoProyecto?->epr_nombre ?? '', 'UTF-8'), 'aplazado')
+                || str_contains(mb_strtolower($r->estadoProyecto?->epr_nombre ?? '', 'UTF-8'), 'reprobado'))->count(),
+            'no_presentados'            => $resultados->filter(fn($r) =>
+                str_contains(mb_strtolower($r->estadoProyecto?->epr_nombre ?? '', 'UTF-8'), 'no presentado'))->count(),
+            'sin_resultado'             => max(0, $totalEquipos - $resultados->count()),
+            'total_comunidades'         => Comunidad::where('com_status', true)->count(),
+            'total_entregables'         => Entregable::where('entr_status', true)->count(),
+            'entregables_aprobados'     => Entregable::where('entr_status', true)->where('entr_aprobado', true)->count(),
+            'entregables_rechazados'    => Entregable::where('entr_status', true)->where('entr_aprobado', false)->count(),
+            'entregables_pendientes'    => Entregable::where('entr_status', true)->whereNull('entr_aprobado')->count(),
+            'total_puntos_control'      => $totalPuntos,
+            'puntos_control_aprobados'  => $puntosAprobados,
+            'puntos_control_rechazados' => $puntosRechazados,
+            'puntos_control_pendientes' => $puntosPendientes,
+            'socializaciones_aptas'     => Socializacion::where('soc_apto', true)->count(),
         ];
     }
 

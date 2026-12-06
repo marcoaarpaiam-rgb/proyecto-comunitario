@@ -13,7 +13,35 @@
 
                 <div class="modal-body">
                         <div class="mb-3">
-                            <label class="form-label fw-semibold">Sección</label>
+                            <label class="form-label fw-semibold">Alcance de la planificación</label>
+                            <div class="btn-group w-100" role="group">
+                                <input
+                                    id="alcEquipo"
+                                    v-model="form.alcance"
+                                    type="radio"
+                                    class="btn-check"
+                                    value="equipo"
+                                />
+                                <label class="btn btn-outline-primary btn-sm" for="alcEquipo">
+                                    <i class="bi bi-people me-1"></i>Por equipo
+                                </label>
+                                <input
+                                    id="alcSeccion"
+                                    v-model="form.alcance"
+                                    type="radio"
+                                    class="btn-check"
+                                    value="seccion"
+                                />
+                                <label class="btn btn-outline-primary btn-sm" for="alcSeccion">
+                                    <i class="bi bi-collection me-1"></i>Sección completa
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">
+                                Sección <span v-if="form.alcance === 'seccion'" class="text-danger">*</span>
+                            </label>
                             <SelectBuscable
                                 v-model="seccionSeleccionadaModal"
                                 :options="opcionesSeccionesModal"
@@ -22,9 +50,12 @@
                                 search-placeholder="Buscar sección..."
                                 @change="onSeccionModalChange"
                             />
+                            <div v-if="errores.sec_id" class="text-danger small mt-1">
+                                {{ errores.sec_id }}
+                            </div>
                         </div>
 
-                        <div class="mb-3">
+                        <div v-if="form.alcance === 'equipo'" class="mb-3">
                             <label class="form-label fw-semibold">
                                 Equipo <span class="text-danger">*</span>
                             </label>
@@ -37,6 +68,15 @@
                             <div v-if="errores.puc_id_equ" class="text-danger small mt-1">
                                 {{ errores.puc_id_equ }}
                             </div>
+                        </div>
+                        <div v-else class="alert alert-info py-2 small mb-3">
+                            <i class="bi bi-info-circle me-1"></i>
+                            <span v-if="seccionSeleccionadaModal">
+                                Se creará este punto de control para <strong>{{ equiposModalFiltrados.length }}</strong> equipo(s) activo(s) de la sección seleccionada.
+                            </span>
+                            <span v-else>
+                                Selecciona una sección arriba para planificar el punto de control a todos sus equipos.
+                            </span>
                         </div>
 
                         <div class="mb-3">
@@ -59,7 +99,7 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label fw-semibold">
-                                    Semana (1 a 18) <span class="text-danger">*</span>
+                                    Semana (opcional)
                                 </label>
                                 <input
                                     v-model.number="form.puc_semana"
@@ -200,6 +240,8 @@ const errorFecha = ref("");
 let mPunto = null;
 
 const form = ref({
+    alcance: "equipo",
+    sec_id: "",
     puc_id_equ: "",
     puc_nombre: "",
     puc_semana: 6,
@@ -226,9 +268,13 @@ const onSeccionModalChange = () => {
 };
 
 const validarSemanaInput = () => {
+    if (form.value.puc_semana === "" || form.value.puc_semana === null || form.value.puc_semana === undefined) {
+        errorSemana.value = "";
+        return true;
+    }
     const val = Number(form.value.puc_semana);
-    if (!Number.isInteger(val) || val < 1 || val > 18) {
-        errorSemana.value = "La semana debe estar estrictamente entre 1 y 18.";
+    if (!Number.isInteger(val) || val < 1 || val > 36) {
+        errorSemana.value = "La semana debe estar entre 1 y 36.";
         return false;
     }
     errorSemana.value = "";
@@ -263,6 +309,8 @@ const abrir = () => {
     errorFecha.value = "";
     errores.value = {};
     form.value = {
+        alcance: "equipo",
+        sec_id: "",
         puc_id_equ: "",
         puc_nombre: "",
         puc_semana: 6,
@@ -280,6 +328,13 @@ const abrir = () => {
 
 const guardar = () => {
     if (!validarSemanaInput() || !validarFechaInput()) return;
+    if (form.value.alcance === "seccion") {
+        if (!seccionSeleccionadaModal.value) {
+            errores.value = { ...errores.value, sec_id: "Debe seleccionar una sección." };
+            return;
+        }
+        form.value.sec_id = seccionSeleccionadaModal.value;
+    }
     loading.value = true;
     router.post("/profesor/puntos-control", form.value, {
         onError: (e) => {

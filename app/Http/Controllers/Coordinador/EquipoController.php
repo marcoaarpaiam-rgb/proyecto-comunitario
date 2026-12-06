@@ -905,6 +905,12 @@ class EquipoController extends Controller
             return back()->withErrors(['comunidad' => 'El equipo aún no ha postulado una comunidad beneficiada.']);
         }
 
+        if ($proyecto->pco_estado_postulacion === 'rechazada' || $request->filled('motivo_rechazo')) {
+            return back()->withErrors([
+                'comunidad' => 'No se puede aprobar un proyecto que tiene una observación o rechazo activo. El Líder debe corregir y reenviar la postulación primero.',
+            ]);
+        }
+
         $justifDuplicidad = $request->input('justificacion_duplicidad')
             ?? $proyecto->pco_justificacion_duplicidad
             ?? $equipo->equ_justificacion_duplicidad;
@@ -978,9 +984,10 @@ class EquipoController extends Controller
         $this->autorizarEquipoId($id);
 
         $request->validate([
-            'motivo' => 'required|string|min:5|max:500',
+            'motivo' => 'required|string|min:10|max:500',
         ], [
             'motivo.required' => 'Debe indicar el motivo o corrección solicitada al equipo.',
+            'motivo.min'      => 'La justificación al devolver/rechazar debe tener al menos 10 caracteres.',
         ]);
 
         $equipo = Equipo::with('proyectoComunidad')->findOrFail($id);

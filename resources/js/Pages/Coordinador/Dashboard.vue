@@ -114,7 +114,14 @@
                                 v-for="n in notificaciones"
                                 :key="n.not_id"
                                 class="p-2 border-bottom"
-                                :style="{ background: n.not_leida ? 'transparent' : 'rgba(220, 53, 69, 0.06)' }"
+                                :class="{ 'border-start border-4 border-danger': !n.not_leida }"
+                                :style="{
+                                    background: n.not_leida ? 'transparent' : 'rgba(220, 53, 69, 0.08)',
+                                    cursor: n.not_url || !n.not_leida ? 'pointer' : 'default',
+                                    transition: 'background 0.2s'
+                                }"
+                                @click="abrirNotificacion(n)"
+                                :title="n.not_url ? 'Clic para ir al módulo correspondiente' : ''"
                             >
                                 <div class="d-flex align-items-start gap-2">
                                     <i class="bi bi-bell-fill text-danger mt-1 flex-shrink-0"></i>
@@ -124,6 +131,7 @@
                                             {{ n.not_fecha_generacion ? String(n.not_fecha_generacion).slice(0, 16).replace('T', ' ') : '' }}
                                         </small>
                                     </div>
+                                    <i v-if="n.not_url" class="bi bi-arrow-right-circle text-muted mt-1 flex-shrink-0"></i>
                                 </div>
                             </div>
                         </div>
@@ -693,6 +701,18 @@ const marcarTodasLeidas = async () => {
         });
         notificaciones.value.forEach((n) => (n.not_leida = true));
     } catch (e) {}
+};
+
+const abrirNotificacion = async (n) => {
+    if (!n.not_leida) {
+        try {
+            await axios.post(`/notificaciones/${n.not_id}/leer`);
+            n.not_leida = true;
+        } catch (e) {}
+    }
+    if (n.not_url) {
+        router.visit(n.not_url);
+    }
 };
 
 onMounted(() => {

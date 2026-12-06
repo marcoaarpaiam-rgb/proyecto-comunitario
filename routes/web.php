@@ -44,7 +44,29 @@ Route::middleware('auth')->group(function () {
         return \App\Models\Notificacion::where('not_id_usu', $user->usu_id)
             ->orderBy('not_fecha_generacion', 'desc')
             ->take(20)
-            ->get();
+            ->get()
+            ->map(function ($n) use ($user) {
+                if (!$n->not_url) {
+                    $msg = mb_strtolower((string) $n->not_mensaje, 'UTF-8');
+                    if ($user->esLider()) {
+                        if (str_contains($msg, 'carta')) $n->not_url = '/lider/carta';
+                        elseif (str_contains($msg, 'entregable')) $n->not_url = '/lider/entregables';
+                        elseif (str_contains($msg, 'comunidad') || str_contains($msg, 'solicitud') || str_contains($msg, 'proyecto')) $n->not_url = '/lider/proyecto';
+                        else $n->not_url = '/lider/equipo';
+                    } elseif ($user->esProfesor()) {
+                        if (str_contains($msg, 'punto')) $n->not_url = '/profesor/puntos-control';
+                        elseif (str_contains($msg, 'entregable')) $n->not_url = '/profesor/entregables';
+                        elseif (str_contains($msg, 'socializaci')) $n->not_url = '/profesor/socializaciones';
+                        else $n->not_url = '/profesor/equipos';
+                    } else {
+                        if (str_contains($msg, 'carta')) $n->not_url = '/coordinador/cartas';
+                        elseif (str_contains($msg, 'comunidad') || str_contains($msg, 'solicitud')) $n->not_url = '/coordinador/comunidades';
+                        elseif (str_contains($msg, 'socializaci')) $n->not_url = '/coordinador/socializaciones';
+                        else $n->not_url = '/coordinador/equipos';
+                    }
+                }
+                return $n;
+            });
     });
 
     // POST: genera notificaciones automáticas (polling asíncrono, no navegación web)

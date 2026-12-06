@@ -322,7 +322,18 @@
                                                 ¿Es el último punto de control del semestre?
                                             </label>
                                             <div class="text-muted small">
-                                                Al marcarlo como cumplido y último punto, se transfieren las observaciones y se habilita la Pre-Socialización.
+                                                Al marcarlo como cumplido y último punto, se habilita la Pre-Socialización.
+                                            </div>
+                                            <div v-if="formSeg.es_ultimo_punto" class="form-check mt-2">
+                                                <input
+                                                    v-model="formSeg.enviar_a_presocializacion"
+                                                    type="checkbox"
+                                                    class="form-check-input"
+                                                    id="chkEnviarPresoc"
+                                                />
+                                                <label class="form-check-label small fw-semibold text-primary" for="chkEnviarPresoc">
+                                                    Enviar observaciones pendientes directamente a la Pre-Socialización (solo hasta Pre-Socialización)
+                                                </label>
                                             </div>
                                         </div>
                                     </div>
@@ -548,6 +559,7 @@ const formSeg = ref({
     seq_equivalencia_referencial: "",
     seq_aprobado_cualitativo: null,
     es_ultimo_punto: false,
+    enviar_a_presocializacion: true,
     siguiente_puc_nombre: "",
     siguiente_puc_fecha: "",
     desea_reprogramar: false,
@@ -639,6 +651,7 @@ const abrir = (puc, soloLectura = false) => {
         seq_equivalencia_referencial: prevSeg?.seq_equivalencia_referencial || "",
         seq_aprobado_cualitativo: prevSeg?.seq_aprobado_cualitativo ?? null,
         es_ultimo_punto: Boolean(puc.puc_es_ultimo_punto),
+        enviar_a_presocializacion: true,
         siguiente_puc_nombre: "",
         siguiente_puc_fecha: "",
         desea_reprogramar: false,

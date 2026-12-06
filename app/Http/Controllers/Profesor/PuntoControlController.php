@@ -179,85 +179,115 @@ class PuntoControlController extends Controller
 
     public function store(StorePuntoControlRequest $request)
     {
-        $this->autorizarEquipoId($request->puc_id_equ);
+        $alcance = $request->input('alcance', 'equipo');
+        $equiposDestino = collect();
 
-        // Obtener el trayecto del equipo automáticamente
-        $equipo = \App\Models\Equipo::findOrFail($request->puc_id_equ);
+        if ($alcance === 'seccion') {
+            $secId = (int) $request->sec_id;
+            $this->autorizarSeccionId($secId);
+            $equiposDestino = \App\Models\Equipo::where('equ_id_sec', $secId)
+                ->where('equ_status', true)
+                ->get();
 
-        // Regla de negocio: No permitir crear puntos de control sin esquema de evaluación configurado
-        $tieneEsquema = \Illuminate\Support\Facades\DB::table('esquema_seccion as es')
-            ->join('esquemas_evaluacion as ee', 'es.esq_sec_id_esq', '=', 'ee.esq_id')
-            ->where('es.esq_sec_id_sec', $equipo->equ_id_sec)
-            ->where('es.esq_sec_activo', 1)
-            ->where('ee.esq_activo', 1)
-            ->exists();
-
-        if (!$tieneEsquema) {
-            return back()->withErrors([
-                'puc_id_equ' => 'Debes confirmar o configurar primero el Esquema de Evaluación para la sección de este equipo antes de crear Puntos de Control.',
-            ]);
+            if ($equiposDestino->isEmpty()) {
+                return back()->withErrors(['sec_id' => 'La sección seleccionada no tiene equipos activos.']);
+            }
+        } else {
+            $this->autorizarEquipoId($request->puc_id_equ);
+            $equiposDestino = collect([\App\Models\Equipo::findOrFail($request->puc_id_equ)]);
         }
 
-        $ultimoOrden = PuntoControl::where('puc_id_equ', $request->puc_id_equ)
-            ->where('puc_status', true)
-            ->max('puc_orden') ?? 0;
+        // Regla de negocio: Verificar esquema de evaluación configurado por sección
+        $seccionesIds = $equiposDestino->pluck('equ_id_sec')->unique()->filter();
+        foreach ($seccionesIds as $secId) {
+            $tieneEsquema = \Illuminate\Support\Facades\DB::table('esquema_seccion as es')
+                ->join('esquemas_evaluacion as ee', 'es.esq_sec_id_esq', '=', 'ee.esq_id')
+                ->where('es.esq_sec_id_sec', $secId)
+                ->where('es.esq_sec_activo', 1)
+                ->where('ee.esq_activo', 1)
+                ->exists();
 
-        // Traer observaciones del punto anterior como criterios si existen
-        $puntoPrevio = PuntoControl::where('puc_id_equ', $request->puc_id_equ)
-            ->where('puc_status', true)
-            ->with(['seguimientos'])
-            ->orderBy('puc_orden', 'desc')
-            ->first();
-
-        $criteriosPrevios = [];
-        if ($puntoPrevio) {
-            $seqPrevio = $puntoPrevio->seguimientos->first();
-            if ($seqPrevio && !empty($seqPrevio->seq_observaciones)) {
-                $criteriosPrevios[] = [
-                    'origen' => "Observaciones del Punto previo ({$puntoPrevio->puc_nombre})",
-                    'texto'  => $seqPrevio->seq_observaciones,
-                ];
+            if (!$tieneEsquema) {
+                return back()->withErrors([
+                    'puc_id_equ' => 'Debes confirmar o configurar primero el Esquema de Evaluación para la sección antes de crear Puntos de Control.',
+                ]);
             }
         }
 
-        $punto = PuntoControl::create([
-            'puc_id_equ'          => $request->puc_id_equ,
-            'puc_id_tra'          => $equipo->equ_id_tra,
-            'puc_nombre'          => $request->puc_nombre,
-            'puc_descripcion'     => $request->puc_descripcion,
-            'puc_semana'          => $request->puc_semana ?? ($ultimoOrden == 0 ? 6 : ($ultimoOrden == 1 ? 10 : 14)),
-            'puc_criterios_evaluacion' => $criteriosPrevios,
-            'puc_fecha_limite'    => $request->puc_fecha_limite,
-            'puc_orden'           => $ultimoOrden + 1,
-            'puc_dias_aviso'      => $request->puc_dias_aviso ?? 7,
-            'puc_es_entregable'   => $request->puc_es_entregable ?? false,
-            'puc_es_ultimo_punto' => $request->boolean('puc_es_ultimo_punto'),
-            'puc_status'          => true,
-            'puc_id_usu_created'  => auth()->id(),
-        ]);
+        $creados = 0;
+        foreach ($equiposDestino as $equipo) {
+            $ultimoOrden = PuntoControl::where('puc_id_equ', $equipo->equ_id)
+                ->where('puc_status', true)
+                ->max('puc_orden') ?? 0;
 
-        // Notificar al líder del equipo
-        $lider = \App\Models\EquipoIntegrante::where('ein_id_equ', $request->puc_id_equ)
-            ->where('ein_es_lider', true)
-            ->where('ein_status', true)
-            ->first();
-        if ($lider) {
-            $tnoId = \App\Models\TipoNotificacion::where('tno_nombre', 'like', '%punto%')
-                ->orWhere('tno_nombre', 'like', '%control%')
-                ->value('tno_id') ?? \App\Models\TipoNotificacion::first()?->tno_id;
+            // Arrastrar observaciones y acuerdos pendientes del punto anterior
+            $puntoPrevio = PuntoControl::where('puc_id_equ', $equipo->equ_id)
+                ->where('puc_status', true)
+                ->with(['seguimientos.acuerdos'])
+                ->orderBy('puc_orden', 'desc')
+                ->first();
 
-            \App\Models\Notificacion::create([
-                'not_id_usu'           => $lider->ein_id_usu,
-                'not_id_tno'           => $tnoId,
-                'not_id_equ'           => $request->puc_id_equ,
-                'not_id_puc'           => $punto->puc_id,
-                'not_mensaje'          => "Se ha programado el Punto de Control: \"{$punto->puc_nombre}\" con día de encuentro: {$punto->puc_fecha_limite}.",
-                'not_leida'            => false,
-                'not_fecha_generacion' => now(),
+            $criteriosPrevios = [];
+            if ($puntoPrevio) {
+                $seqPrevio = $puntoPrevio->seguimientos->first();
+                if ($seqPrevio && !empty($seqPrevio->seq_observaciones)) {
+                    $criteriosPrevios[] = [
+                        'origen' => "Observaciones del Punto previo ({$puntoPrevio->puc_nombre})",
+                        'texto'  => $seqPrevio->seq_observaciones,
+                    ];
+                }
+                if ($seqPrevio && $seqPrevio->acuerdos) {
+                    foreach ($seqPrevio->acuerdos->whereIn('acue_estado', ['pendiente', 'en_proceso']) as $ac) {
+                        $criteriosPrevios[] = [
+                            'origen' => "Acuerdo pendiente ({$puntoPrevio->puc_nombre})",
+                            'texto'  => $ac->acue_descripcion . ($ac->acue_fecha_limite ? " (Límite: {$ac->acue_fecha_limite})" : ''),
+                        ];
+                    }
+                }
+            }
+
+            $punto = PuntoControl::create([
+                'puc_id_equ'               => $equipo->equ_id,
+                'puc_id_tra'               => $equipo->equ_id_tra,
+                'puc_nombre'               => $request->puc_nombre,
+                'puc_descripcion'          => $request->puc_descripcion,
+                'puc_semana'               => $request->puc_semana ?? min(18, ($ultimoOrden * 4) + 4),
+                'puc_criterios_evaluacion' => $criteriosPrevios,
+                'puc_fecha_limite'         => $request->puc_fecha_limite,
+                'puc_orden'                => $ultimoOrden + 1,
+                'puc_dias_aviso'           => $request->puc_dias_aviso ?? 7,
+                'puc_es_entregable'        => $request->puc_es_entregable ?? false,
+                'puc_es_ultimo_punto'      => $request->boolean('puc_es_ultimo_punto'),
+                'puc_status'               => true,
+                'puc_id_usu_created'       => auth()->id(),
             ]);
+            $creados++;
+
+            // Notificar al líder del equipo con enlace directo
+            $lider = \App\Models\EquipoIntegrante::where('ein_id_equ', $equipo->equ_id)
+                ->where('ein_es_lider', true)
+                ->where('ein_status', true)
+                ->first();
+            if ($lider) {
+                $tnoId = \App\Models\TipoNotificacion::where('tno_nombre', 'like', '%punto%')
+                    ->orWhere('tno_nombre', 'like', '%control%')
+                    ->value('tno_id') ?? \App\Models\TipoNotificacion::first()?->tno_id;
+
+                \App\Models\Notificacion::create([
+                    'not_id_usu'           => $lider->ein_id_usu,
+                    'not_id_tno'           => $tnoId,
+                    'not_id_equ'           => $equipo->equ_id,
+                    'not_id_puc'           => $punto->puc_id,
+                    'not_mensaje'          => "Se ha programado el Punto de Control: \"{$punto->puc_nombre}\" con fecha: {$punto->puc_fecha_limite}.",
+                    'not_url'              => '/lider/equipo',
+                    'not_tipo'             => 'info',
+                    'not_leida'            => false,
+                    'not_fecha_generacion' => now(),
+                ]);
+            }
         }
 
-        return back()->with('success', 'Punto de control creado correctamente.');
+        return back()->with('success', $creados > 1 ? "Punto de control planificado correctamente para {$creados} equipos de la sección." : 'Punto de control creado correctamente.');
     }
 
     public function registrarSeguimiento(Request $request, $id)
@@ -483,12 +513,16 @@ class PuntoControlController extends Controller
             }
         }
 
-        // Si este punto está marcado como último punto de control, propagar sus observaciones a la Pre-Socialización
+        // Si este punto está marcado como último punto de control, propagar sus observaciones a la Pre-Socialización (solo hasta Pre-Socialización)
         if ($punto->puc_es_ultimo_punto || $request->boolean('es_ultimo_punto')) {
             $punto->update(['puc_es_ultimo_punto' => true]);
             $seq->update(['seq_es_previa_socializacion' => true]);
 
-            if (!empty($request->seq_observaciones)) {
+            $enviarAPreSoc = $request->has('enviar_a_presocializacion')
+                ? $request->boolean('enviar_a_presocializacion')
+                : true;
+
+            if ($enviarAPreSoc && !empty($request->seq_observaciones)) {
                 $tipoPreSoc = \App\Models\TipoSocializacion::where('tso_orden', 1)->first()
                     ?? \App\Models\TipoSocializacion::first();
 

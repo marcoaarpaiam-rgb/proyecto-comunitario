@@ -649,6 +649,33 @@
                                 "
                                 class="mb-3"
                             >
+                                <label class="form-label fw-semibold">Modo de evaluación (Pre-socialización)</label>
+                                <div class="btn-group w-100 mb-3" role="group">
+                                    <input
+                                        id="modoEq"
+                                        v-model="formRes.modo_evaluacion"
+                                        type="radio"
+                                        class="btn-check"
+                                        value="equipo"
+                                        :disabled="modoSoloLecturaRes"
+                                    />
+                                    <label class="btn btn-outline-primary btn-sm" for="modoEq">
+                                        <i class="bi bi-people-fill me-1"></i>Equipo completo
+                                    </label>
+                                    <input
+                                        id="modoInd"
+                                        v-model="formRes.modo_evaluacion"
+                                        type="radio"
+                                        class="btn-check"
+                                        value="individual"
+                                        :disabled="modoSoloLecturaRes"
+                                    />
+                                    <label class="btn btn-outline-primary btn-sm" for="modoInd">
+                                        <i class="bi bi-person-check-fill me-1"></i>Individual (estudiante por estudiante)
+                                    </label>
+                                </div>
+
+                                <div v-if="formRes.modo_evaluacion === 'equipo'">
                                 <label class="form-label fw-semibold"
                                     >¿El equipo es APTO para la socialización
                                     final?</label
@@ -702,6 +729,11 @@
                                             placeholder="Describa las debilidades o requisitos que el equipo debe subsanar antes de habilitar la Transición Semestral..."
                                         ></textarea>
                                     </div>
+                                </div>
+                                </div>
+                                <div v-else class="alert alert-info py-2 small mb-0">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Evalúa a cada integrante abajo (<strong>Asistió / Inasistencia</strong> y <strong>Avanza / No avanza</strong>). Quien no avance requiere observación obligatoria y quedará bloqueado sin afectar a los compañeros que sí aprueben.
                                 </div>
                             </div>
                             <div v-else class="mb-3">
@@ -806,7 +838,8 @@
                                             v-model="int.justificacion"
                                             :disabled="modoSoloLecturaRes"
                                             class="form-control form-control-sm"
-                                            placeholder="Observaciones de desempeño o motivo de no avance..."
+                                            :class="{ 'border-danger': !int.avanza && (!int.justificacion || int.justificacion.trim().length < 5) }"
+                                            :placeholder="!int.avanza ? 'Observación obligatoria (mín. 5 caracteres) por no avanzar / inasistencia...' : 'Observaciones de desempeño (opcional)...'"
                                         />
                                     </div>
                                 </div>
@@ -1330,6 +1363,7 @@ const form = ref({
 const errores = ref({});
 const loading = ref(false);
 const formRes = ref({
+    modo_evaluacion: "equipo",
     soc_apto: null,
     soc_aprobado: null,
     soc_observaciones: "",
@@ -1468,6 +1502,7 @@ const abrirResultado = (soc, soloLectura = false) => {
     });
 
     formRes.value = {
+        modo_evaluacion: "equipo",
         soc_apto: soc.soc_apto,
         soc_aprobado: soc.soc_aprobado,
         soc_observaciones: soc.soc_observaciones || "",
@@ -1487,15 +1522,24 @@ const abrirResultado = (soc, soloLectura = false) => {
 };
 const guardarResultado = () => {
     if (!socActual.value || modoSoloLecturaRes.value || estaEvaluada(socActual.value)) return;
-    if (socActual.value?.tipo_socializacion?.tso_orden === 1 && (formRes.value.soc_apto === null || formRes.value.soc_apto === undefined)) {
+    const esPresoc = socActual.value?.tipo_socializacion?.tso_orden === 1;
+    if (esPresoc && formRes.value.modo_evaluacion === "individual") {
+        const sinJustif = (formRes.value.integrantes || []).find(
+            (i) => !i.avanza && (!i.justificacion || i.justificacion.trim().length < 5),
+        );
+        if (sinJustif) {
+            alert(`Debes ingresar una observación obligatoria (mín. 5 caracteres) para ${sinJustif.nombre} por no avanzar.`);
+            return;
+        }
+    } else if (esPresoc && (formRes.value.soc_apto === null || formRes.value.soc_apto === undefined)) {
         alert("Debes indicar si el equipo es APTO o NO APTO antes de registrar el resultado.");
         return;
     }
-    if (socActual.value?.tipo_socializacion?.tso_orden === 1 && formRes.value.soc_apto === false && (!formRes.value.soc_observaciones_no_apto || formRes.value.soc_observaciones_no_apto.trim().length < 5)) {
+    if (esPresoc && formRes.value.modo_evaluacion !== "individual" && formRes.value.soc_apto === false && (!formRes.value.soc_observaciones_no_apto || formRes.value.soc_observaciones_no_apto.trim().length < 5)) {
         alert("Al dictaminar 'No Apto' es obligatorio ingresar observaciones de subsanación (mínimo 5 caracteres).");
         return;
     }
-    if (socActual.value?.tipo_socializacion?.tso_orden !== 1 && (formRes.value.soc_aprobado === null || formRes.value.soc_aprobado === undefined)) {
+    if (!esPresoc && (formRes.value.soc_aprobado === null || formRes.value.soc_aprobado === undefined)) {
         alert("Debes indicar si el proyecto fue APROBADO o NO APROBADO antes de registrar el resultado.");
         return;
     }

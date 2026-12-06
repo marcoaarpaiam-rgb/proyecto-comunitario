@@ -12,6 +12,8 @@ class Notificacion extends Model
 
     protected $fillable = [
         'not_mensaje',
+        'not_url',
+        'not_tipo',
         'not_leida',
         'not_fecha_generacion',
         'not_fecha_lectura',

@@ -21,9 +21,11 @@ class StorePuntoControlRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'puc_id_equ' => 'required|exists:equipo,equ_id',
+            'alcance'    => 'nullable|in:equipo,seccion',
+            'sec_id'     => 'required_if:alcance,seccion|nullable|exists:seccion,sec_id',
+            'puc_id_equ' => 'required_unless:alcance,seccion|nullable|exists:equipo,equ_id',
             'puc_nombre' => 'required|string|max:150',
-            'puc_semana' => 'required|integer|min:1|max:18',
+            'puc_semana' => 'nullable|integer|min:1|max:36',
             'puc_descripcion' => 'nullable|string',
             'puc_fecha_limite' => [
                 'required',
