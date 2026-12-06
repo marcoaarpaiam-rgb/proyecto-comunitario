@@ -268,6 +268,15 @@ class EquipoController extends Controller
         }
 
         $equiposCollection = $equiposQuery->get();
+        $cerradosIds = DB::table('actas_finales_trayecto')
+            ->where('cerrada', true)
+            ->pluck('id_equipo')
+            ->flip()
+            ->all();
+        $equiposCollection->each(function ($eq) use ($cerradosIds) {
+            $eq->acta_cerrada = isset($cerradosIds[$eq->equ_id])
+                || (bool) ($eq->proyectoComunidad?->pco_cerrado_aplazado);
+        });
         $diagnosticosEquipos = app(\App\Services\DiagnosticoProyectoService::class)->diagnosticarSeccion(
             $equiposCollection->pluck('equ_id')->toArray()
         );
@@ -657,6 +666,12 @@ class EquipoController extends Controller
         $equipo = Equipo::with('proyectoComunidad')->findOrFail($id);
         $this->autorizarEquipoId($equipo->equ_id);
 
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors([
+                'equ_titulo' => 'Modo Solo Lectura: El Acta Final del proyecto está cerrada; no se permite editar título, comunidad ni integrantes.',
+            ]);
+        }
+
         $proyecto    = $equipo->proyectoComunidad;
         $fechaActual = $proyecto ? substr((string) $proyecto->pco_fecha_limite, 0, 10) : null;
 
@@ -899,6 +914,9 @@ class EquipoController extends Controller
         $this->autorizarEquipoId($id);
 
         $equipo = Equipo::with('proyectoComunidad.comunidad')->findOrFail($id);
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors(['comunidad' => 'Modo Solo Lectura: El proyecto tiene Acta Final cerrada; no se puede modificar la comunidad.']);
+        }
         $proyecto = $equipo->proyectoComunidad;
 
         if (!$proyecto || !$proyecto->pco_id_com) {
@@ -991,6 +1009,9 @@ class EquipoController extends Controller
         ]);
 
         $equipo = Equipo::with('proyectoComunidad')->findOrFail($id);
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors(['comunidad' => 'Modo Solo Lectura: El proyecto tiene Acta Final cerrada; no se puede modificar la comunidad.']);
+        }
         $proyecto = $equipo->proyectoComunidad;
         if (!$proyecto) {
             return back()->withErrors(['comunidad' => 'El equipo no tiene postulación comunitaria registrada.']);
@@ -1036,6 +1057,9 @@ class EquipoController extends Controller
     {
         abort_unless(auth()->user()?->esProfesor(), 403, 'Acción exclusiva del Docente de Proyecto.');
         $this->autorizarEquipoId($equipoId);
+        if (Equipo::estaCerradoPorActaId((int) $equipoId)) {
+            return back()->withErrors(['integrante' => 'Modo Solo Lectura: El Acta Final del equipo está cerrada; no se permite modificar integrantes.']);
+        }
 
         $request->validate([
             'motivo_baja'    => 'required|string|min:5|max:500',
@@ -1164,6 +1188,9 @@ class EquipoController extends Controller
     {
         abort_unless(auth()->user()?->esProfesor(), 403, 'Acción exclusiva del Docente de Proyecto.');
         $this->autorizarEquipoId($equipoId);
+        if (Equipo::estaCerradoPorActaId((int) $equipoId)) {
+            return back()->withErrors(['integrante' => 'Modo Solo Lectura: El Acta Final del equipo está cerrada; no se permite modificar integrantes.']);
+        }
 
         $request->validate([
             'nuevo_equipo_id'       => 'required|exists:equipo,equ_id',
@@ -1184,6 +1211,9 @@ class EquipoController extends Controller
 
         $equipoOrigen = Equipo::findOrFail($equipoId);
         $equipoDestino = Equipo::with(['integrantes', 'trayecto'])->findOrFail($request->nuevo_equipo_id);
+        if ($equipoOrigen->estaCerradoPorActa() || $equipoDestino->estaCerradoPorActa()) {
+            return back()->withErrors(['integrante' => 'Modo Solo Lectura: Uno de los equipos ya posee Acta Final cerrada y no permite trasladar integrantes.']);
+        }
 
         $this->autorizarEquipoId($equipoDestino->equ_id);
 
@@ -1695,6 +1725,9 @@ class EquipoController extends Controller
         $request->validate(['nuevo_lider_id' => 'required|integer'], ['nuevo_lider_id.required' => 'Debes seleccionar el nuevo líder.']);
         $equipo = Equipo::findOrFail($equipoId);
         $this->autorizarEquipoId($equipo->equ_id);
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors(['nuevo_lider_id' => 'Modo Solo Lectura: El Acta Final del equipo está cerrada; no se puede cambiar al líder.']);
+        }
 
         $nuevo = EquipoIntegrante::where('ein_id', $request->nuevo_lider_id)
             ->where('ein_id_equ', $equipo->equ_id)->where('ein_status', true)->first();

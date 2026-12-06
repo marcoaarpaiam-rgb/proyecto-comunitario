@@ -36,6 +36,10 @@
             </div>
             <div class="content">
                 <BannerComunidadPendiente />
+                <div v-if="actaCerrada" class="alert alert-dark border-start border-4 border-danger shadow-sm mb-3">
+                    <i class="bi bi-shield-lock-fill text-danger me-2"></i>
+                    <strong>Modo Solo Lectura:</strong> El Acta Final del proyecto fue cerrada. No se permiten modificaciones en la comunidad ni postulación.
+                </div>
                 <div style="margin-bottom: 1.25rem">
                     <h4
                         style="
@@ -1028,6 +1032,7 @@ const iniciales = computed(() => {
 });
 const props = defineProps({
     equipo: Object,
+    actaCerrada: { type: Boolean, default: false },
     responsable: Object,
     comunidades: { type: Array, default: () => [] },
     cargosComunitarios: { type: Array, default: () => [] },

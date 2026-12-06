@@ -383,12 +383,32 @@ class SocializacionController extends Controller
 
         $this->autorizarEquipoId($soc->soc_id_equ);
 
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $soc->soc_id_equ)) {
+            return back()->withErrors(['error' => 'Modo Solo Lectura: El proyecto ya cuenta con un Acta Final cerrada y no permite modificar resultados ni notas.']);
+        }
+
         // Bloquear si ya fue evaluada
         $yaEvaluada = ($esPreSoc && $soc->soc_apto !== null)
             || (!$esPreSoc && $soc->soc_aprobado !== null);
 
         if ($yaEvaluada) {
             return back()->withErrors(['error' => 'Esta socialización ya cuenta con un resultado registrado y no puede ser modificada.']);
+        }
+
+        // Bloquear cierre de Socialización Final si falta la calificación de alguno de los actores requeridos
+        if (!$esPreSoc && $request->soc_aprobado !== null && $soc->equipo?->proyectoComunidad) {
+            $trayectoNum = max(1, min(4, (int) ($soc->soc_id_tra ?? $soc->equipo->equ_id_tra ?? 1)));
+            $verif = app(\App\Services\InstrumentosPstService::class)->verificarActoresRequeridos(
+                (int) $soc->equipo->proyectoComunidad->pco_id,
+                (int) $soc->soc_id_equ,
+                $trayectoNum
+            );
+            if (!$verif['todos_completos']) {
+                $faltantes = collect($verif['faltantes'])->pluck('nombre')->implode(', ');
+                return back()->withErrors([
+                    'soc_aprobado' => "Cierre bloqueado: Faltan calificaciones de los siguientes actores requeridos: {$faltantes}. Regístrelas o transcríbalas desde la planilla física en Evaluación y Recorrido del Proyecto.",
+                ]);
+            }
         }
 
         $modoEval = $request->input('modo_evaluacion', 'equipo');

@@ -94,6 +94,13 @@
                 >
                     <i class="bi bi-mortarboard"></i> Historial Académico
                 </Link>
+                <Link
+                    href="/lider/autoevaluacion"
+                    class="sb-lnk"
+                    :class="{ active: currentPath.startsWith('/lider/autoevaluacion') }"
+                >
+                    <i class="bi bi-clipboard2-check"></i> Autoevaluación (10%)
+                </Link>
                 <button
                     type="button"
                     class="sb-lnk w-100 text-start border-0 bg-transparent"

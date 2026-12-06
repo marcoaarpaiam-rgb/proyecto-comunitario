@@ -622,11 +622,19 @@
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <a
                                             v-if="equipo?.equ_id"
-                                            :href="`/evaluaciones/planilla-pdf/${equipo.equ_id}`"
+                                            :href="`/evaluaciones/planilla-pdf/${equipo.equ_id}?actor=${formCalif.rol_evaluador}&modo=blanco`"
                                             target="_blank"
                                             class="btn btn-outline-light btn-sm rounded-pill px-3"
                                         >
-                                            <i class="bi bi-file-earmark-pdf me-1"></i>Exportar Planilla PDF
+                                            <i class="bi bi-file-earmark-pdf me-1"></i>Planilla PDF en Blanco
+                                        </a>
+                                        <a
+                                            v-if="equipo?.equ_id"
+                                            :href="`/evaluaciones/planilla-pdf/${equipo.equ_id}?actor=${formCalif.rol_evaluador}&modo=relleno`"
+                                            target="_blank"
+                                            class="btn btn-outline-warning btn-sm rounded-pill px-3"
+                                        >
+                                            <i class="bi bi-file-earmark-check me-1"></i>Planilla Rellena PDF
                                         </a>
                                         <div class="bg-black p-3 rounded-4 border border-secondary text-end font-monospace text-warning shadow-sm">
                                             <small class="d-block text-white-50" style="font-size: 0.72rem; letter-spacing: 0.5px;">PROMEDIO DEL EQUIPO</small>
@@ -636,7 +644,11 @@
                                 </div>
                             </div>
 
-                            <form @submit.prevent="consignarCalificacion" class="p-4 p-md-5">
+                            <form @submit.prevent="consignarCalificacion" class="p-3 p-md-5">
+                                <div v-if="acta_cerrada" class="alert alert-danger border-2 fw-bold mb-4">
+                                    <i class="bi bi-shield-lock-fill me-2"></i>
+                                    Modo Solo Lectura: El Acta Final de este proyecto ya fue cerrada. Las calificaciones son inmutables.
+                                </div>
                                 <!-- 1. Identificación del Evaluador -->
                                 <h5 class="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
                                     <i class="bi bi-person-badge-fill text-danger"></i> 1. Identificación del Evaluador
@@ -678,7 +690,24 @@
                                     </div>
                                 </div>
 
-                                <!-- 2. Rúbrica Estructurada por Criterios e Indicadores -->
+                                <!-- 2. Plantilla Oficial PDF por Actor y Trayecto (Indicadores Grupales + Matriz Individual) -->
+                                <div v-if="plantillaActivaRol" class="mb-4">
+                                    <h5 class="fw-bold text-dark mb-3 pb-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                        <span>
+                                            <i class="bi bi-list-check text-danger me-1"></i> 2. Instrumento Oficial ({{ equipo.trayecto?.tra_nombre || 'PST' }} — {{ formCalif.rol_evaluador === 'comunidad' ? 'Comunidad' : 'Jurado / Institución' }})
+                                        </span>
+                                    </h5>
+                                    <InstrumentoEvaluacionForm
+                                        :plantilla="plantillaActivaRol"
+                                        :integrantes="integrantes_detalles"
+                                        :respuestas-grupales-iniciales="previoInstrumentoRol?.einst_respuestas_grupales || {}"
+                                        :respuestas-individuales-iniciales="previoInstrumentoRol?.einst_respuestas_individuales || {}"
+                                        :readonly="acta_cerrada"
+                                        @change="onInstrumentoRolChange"
+                                    />
+                                </div>
+                                <template v-else>
+                                <!-- 2. Rúbrica Estructurada por Criterios e Indicadores (Fallback) -->
                                 <h5 class="fw-bold text-dark mb-3 pb-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                                     <span>
                                         <i class="bi bi-list-check text-danger me-1"></i> 2. Rúbrica Estructurada por Criterios e Indicadores
@@ -801,6 +830,7 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                </template>
 
                                 <!-- 3. Síntesis Cualitativa y Nivel de Logro General -->
                                 <h5 class="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
@@ -834,7 +864,7 @@
                                     <button
                                         type="submit"
                                         class="btn btn-danger btn-lg py-3 fw-bold rounded-pill shadow fs-5"
-                                        :disabled="loadingSubmit || minutosRestantesCalc <= 0"
+                                        :disabled="loadingSubmit || minutosRestantesCalc <= 0 || acta_cerrada"
                                     >
                                         <span v-if="loadingSubmit" class="spinner-border spinner-border-sm me-2"></span>
                                         <i v-else class="bi bi-check2-circle me-2"></i>
@@ -861,6 +891,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { router } from '@inertiajs/vue3';
 import SelectBuscable from '@/Components/SelectBuscable.vue';
+import InstrumentoEvaluacionForm from '@/Components/InstrumentoEvaluacionForm.vue';
 
 const props = defineProps({
     token: String,
@@ -880,6 +911,10 @@ const props = defineProps({
     socializaciones: Array,
     integrantes_detalles: Array,
     evaluaciones_token: Array,
+    plantillas_por_rol: { type: Object, default: () => ({}) },
+    instrumentos_previos: { type: Array, default: () => [] },
+    consolidado_100: { type: Object, default: null },
+    acta_cerrada: { type: Boolean, default: false },
 });
 
 const pinInput = ref('');
@@ -977,14 +1012,35 @@ const primerEvalToken = props.evaluaciones_token?.[0] || null;
 
 const formCalif = ref({
     rol_evaluador: primerEvalToken?.rol_evaluador || 'jurado',
+    codigo_instrumento: '',
     nombre_evaluador: primerEvalToken?.nombre_evaluador || '',
     cedula_evaluador: primerEvalToken?.cedula_evaluador || '',
     institucion_evaluador: primerEvalToken?.institucion_evaluador || '',
     calificaciones: califIniciales,
     observaciones_individuales: obsIniciales,
+    respuestas_grupales: {},
+    respuestas_individuales: {},
     observacion_cualitativa: primerEvalToken?.observacion_general || '',
     nivel_logro_cualitativo: primerEvalToken?.nivel_logro || 'Logrado con Excelencia',
 });
+
+const plantillaActivaRol = computed(() => {
+    return props.plantillas_por_rol?.[formCalif.value.rol_evaluador] || null;
+});
+
+const previoInstrumentoRol = computed(() => {
+    const cod = plantillaActivaRol.value?.codigo;
+    if (!cod) return null;
+    return (props.instrumentos_previos || []).find((i) => i.einst_codigo_instrumento === cod) || null;
+});
+
+const onInstrumentoRolChange = (data) => {
+    formCalif.value.codigo_instrumento = plantillaActivaRol.value?.codigo || '';
+    formCalif.value.respuestas_grupales = data.respuestas_grupales || {};
+    formCalif.value.respuestas_individuales = data.respuestas_individuales || {};
+    formCalif.value.calificaciones = data.calificaciones_20 || formCalif.value.calificaciones;
+    formCalif.value.observaciones_individuales = data.observaciones_individuales || formCalif.value.observaciones_individuales;
+};
 
 const promedioCalculado = computed(() => {
     const notas = Object.values(formCalif.value.calificaciones);

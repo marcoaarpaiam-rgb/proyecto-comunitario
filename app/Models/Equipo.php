@@ -157,4 +157,28 @@ class Equipo extends Model
     {
         return $this->getSemestreNumero() % 2 === 0;
     }
+
+    /**
+     * Indica si el equipo tiene un Acta Final cerrada (Aprobado o Aplazado),
+     * bloqueando cualquier edición de integrantes, comunidad, puntos de control o notas.
+     */
+    public function estaCerradoPorActa(): bool
+    {
+        return self::estaCerradoPorActaId((int) $this->equ_id);
+    }
+
+    public static function estaCerradoPorActaId(int $equId): bool
+    {
+        if (\Illuminate\Support\Facades\DB::table('proyecto_comunidad')
+            ->where('pco_id_equ', $equId)
+            ->where('pco_cerrado_aplazado', true)
+            ->exists()) {
+            return true;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('actas_finales_trayecto')
+            ->where('id_equipo', $equId)
+            ->where('cerrada', true)
+            ->exists();
+    }
 }

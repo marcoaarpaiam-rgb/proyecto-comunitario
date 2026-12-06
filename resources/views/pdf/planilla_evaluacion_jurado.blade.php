@@ -2,262 +2,230 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Planilla de Evaluación de Socialización Final - {{ $equipo->equ_codigo }}</title>
+    <title>{{ $plantilla['titulo'] }} - {{ $equipo->equ_codigo }}</title>
     <style>
-        @page {
-            margin: 16mm 14mm 18mm 14mm;
-            size: letter portrait;
-        }
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: Arial, Helvetica, sans-serif;
-            font-size: 9.5pt;
-            color: #111;
-            line-height: 1.35;
-        }
-        .header {
-            text-align: center;
-            border-bottom: 2.5px solid #a71d2a;
-            padding-bottom: 8px;
-            margin-bottom: 10px;
-        }
-        .header p.inst {
-            font-size: 8.5pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            color: #333;
-        }
-        .header h1 {
-            font-size: 12.5pt;
-            color: #a71d2a;
-            text-transform: uppercase;
-            margin-top: 5px;
-        }
-        .header h2 {
-            font-size: 9.5pt;
-            font-weight: normal;
-            color: #444;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 10px;
-        }
-        .meta td {
-            border: 1px solid #bbb;
-            padding: 4px 6px;
-            font-size: 8.8pt;
-        }
-        .meta td.lbl {
-            background: #f3f4f6;
-            font-weight: bold;
-            width: 20%;
-            color: #333;
-        }
-        .section-title {
-            font-size: 9.5pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            color: #a71d2a;
-            border-bottom: 1.5px solid #a71d2a;
-            padding-bottom: 2px;
-            margin: 8px 0 6px;
-        }
-        .grid th {
-            background: #212529;
-            color: #fff;
-            font-size: 8.5pt;
-            padding: 5px 6px;
-            border: 1px solid #343a40;
-            text-align: left;
-        }
-        .grid td {
-            border: 1px solid #999;
-            padding: 6px;
-            font-size: 8.5pt;
-            vertical-align: middle;
-        }
+        @page { margin: 12mm 13mm 14mm 13mm; size: letter portrait; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.2pt; color: #111; line-height: 1.25; }
+        .header { text-align: center; border-bottom: 2px solid #a71d2a; padding-bottom: 4px; margin-bottom: 6px; }
+        .header p.inst { font-size: 7.5pt; font-weight: bold; text-transform: uppercase; color: #333; }
+        .header h1 { font-size: 10.5pt; color: #111; text-transform: uppercase; margin-top: 3px; }
+        .header h2 { font-size: 8.5pt; color: #a71d2a; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+        th { background: #e9ecef; color: #111; font-size: 7.8pt; padding: 3px 4px; border: 1px solid #333; text-align: left; }
+        td { border: 1px solid #333; padding: 2.5px 4px; font-size: 7.8pt; vertical-align: middle; }
+        .sec-row td { background: #dee2e6; font-weight: bold; font-size: 8pt; }
+        .sub-row td { background: #f8f9fa; font-weight: bold; text-align: right; }
         .text-center { text-align: center; }
-        .obs-box {
-            border: 1px solid #999;
-            min-height: 55px;
-            padding: 6px;
-            margin-bottom: 10px;
-            font-size: 8.5pt;
-        }
-        .firmas td {
-            width: 33.3%;
-            text-align: center;
-            padding: 26px 8px 4px;
-            vertical-align: bottom;
-            font-size: 8pt;
-        }
-        .linea-firma {
-            border-top: 1px solid #222;
-            padding-top: 3px;
-            margin: 0 8px;
-        }
-        .footer {
-            margin-top: 10px;
-            font-size: 7.5pt;
-            color: #555;
-            text-align: center;
-            border-top: 1px solid #ccc;
-            padding-top: 4px;
-        }
+        .text-end { text-align: right; }
+        .fw-bold { font-weight: bold; }
+        .obs-box { border: 1px solid #333; min-height: 44px; padding: 4px 6px; margin-bottom: 6px; font-size: 8pt; }
+        .footer { font-size: 7pt; color: #555; text-align: center; margin-top: 4px; }
     </style>
 </head>
 <body>
+@php
+    $esRelleno = ($modo ?? 'blanco') === 'relleno' && !empty($registroGuardado);
+    $integrantesActivos = $equipo->integrantes->where('ein_status', true)->values();
+    $maxColsEst = max(5, min(10, $integrantesActivos->count()));
+    $fechaPrint = $esRelleno && $registroGuardado->einst_fecha_evaluacion
+        ? \Carbon\Carbon::parse($registroGuardado->einst_fecha_evaluacion)->format('d/m/Y')
+        : ($socFinal?->soc_fecha ? \Carbon\Carbon::parse($socFinal->soc_fecha)->format('d/m/Y') : '____/____/______');
+@endphp
+
     <div class="header">
         <p class="inst">
-            República Bolivariana de Venezuela &bull; Ministerio del Poder Popular para la Educación Universitaria<br>
-            Universidad Politécnica Territorial del Estado Portuguesa "Juan de Jesús Montilla"<br>
-            Programa Nacional de Formación en Informática (PNFI)
+            República Bolivariana de Venezuela &bull; UPTP "Juan de Jesús Montilla" &bull; PNFI — Sede Acarigua
         </p>
-        <h1>Planilla Oficial de Evaluación — Defensa Final PST</h1>
-        <h2>Instrumento Físico de Respaldo Híbrido &bull; Escala Cuantitativa: 1.00 a 20.00 pts (Mín. Aprobatorio: 16.00 pts)</h2>
+        <h1>{{ $plantilla['titulo'] }}</h1>
+        <h2>{{ $plantilla['subtitulo'] }}</h2>
     </div>
 
-    <table class="meta">
+    <table>
         <tr>
-            <td class="lbl">Código Equipo:</td>
-            <td><strong>{{ $equipo->equ_codigo }}</strong></td>
-            <td class="lbl">Trayecto / Sección:</td>
-            <td>{{ $equipo->trayecto?->tra_nombre ?? 'PNFI' }} &bull; Sec. {{ $equipo->seccion?->sec_codigo ?? '—' }}</td>
+            <td style="width: 15%;" class="fw-bold">Fecha:</td>
+            <td style="width: 25%;">{{ $fechaPrint }}</td>
+            <td style="width: 20%;" class="fw-bold">Lapso Académico:</td>
+            <td style="width: 18%;">{{ $periodo ?? '______' }}</td>
+            <td style="width: 22%;" class="fw-bold text-center">Modo: {{ $esRelleno ? 'RELLENO' : 'EN BLANCO' }}</td>
         </tr>
         <tr>
-            <td class="lbl">Título Proyecto:</td>
-            <td colspan="3">{{ $equipo->equ_titulo }}</td>
+            <td class="fw-bold">Título del PST:</td>
+            <td colspan="4" class="fw-bold">{{ $equipo->equ_codigo }} — {{ $equipo->equ_titulo }} ({{ $equipo->trayecto?->tra_nombre ?? "PST {$trayectoNum}" }})</td>
         </tr>
         <tr>
-            <td class="lbl">Comunidad:</td>
-            <td>{{ $proyecto?->comunidad?->com_nombre ?? 'Por definir' }}</td>
-            <td class="lbl">Fecha / Lugar:</td>
-            <td>{{ $socFinal?->soc_fecha ?? '____/____/______' }} &bull; {{ $socFinal?->soc_lugar ?? '________________' }}</td>
-        </tr>
-        <tr>
-            <td class="lbl">Docente Proyecto:</td>
-            <td>{{ $docente ? "{$docente->usu_primer_nombre} {$docente->usu_primer_apellido}" : '_______________________' }}</td>
-            <td class="lbl">Rol Evaluador:</td>
-            <td>[ ] Jurado (30%) &nbsp; [ ] Comunidad (20%) &nbsp; [ ] Docente (40%)</td>
+            <td class="fw-bold">Comunidad:</td>
+            <td colspan="2">{{ $proyecto?->comunidad?->com_nombre ?? 'Por definir' }}</td>
+            <td class="fw-bold">Sección / Docente:</td>
+            <td>{{ $equipo->seccion?->sec_codigo ?? '—' }} / {{ $docente ? "{$docente->usu_primer_nombre} {$docente->usu_primer_apellido}" : '—' }}</td>
         </tr>
     </table>
 
-    <div class="section-title">1. Rúbrica Estructurada por Criterios e Indicadores (Total: 20.00 pts)</div>
-    <table class="grid">
+    <!-- Equipo de Trabajo -->
+    <table>
         <thead>
             <tr>
-                <th style="width: 8%;" class="text-center">N°</th>
-                <th style="width: 58%;">Criterio e Indicadores de Evaluación</th>
-                <th style="width: 17%;" class="text-center">Puntaje Máx.</th>
-                <th style="width: 17%;" class="text-center">Nota Obtenida</th>
+                <th style="width: 7%;" class="text-center">Nº</th>
+                <th style="width: 58%;">NOMBRES Y APELLIDOS (Equipo compuesto por {{ $integrantesActivos->count() }} participantes)</th>
+                <th style="width: 20%;" class="text-center">CÉDULA</th>
+                <th style="width: 15%;" class="text-center">NOTA ({{ $plantilla['puntaje_max_total'] }} / 20 pts)</th>
             </tr>
         </thead>
         <tbody>
-            @php $totalMax = 0; @endphp
-            @foreach($criterios as $idx => $crit)
-                @php $totalMax += (float) $crit->puntaje_maximo; @endphp
+            @for($i = 0; $i < $maxColsEst; $i++)
+                @php
+                    $integ = $integrantesActivos[$i] ?? null;
+                    $uid = $integ?->ein_id_usu;
+                    $detEst = ($esRelleno && $uid && isset($respuestasIndividuales[(string)$uid])) ? $respuestasIndividuales[(string)$uid] : null;
+                @endphp
                 <tr>
-                    <td class="text-center"><strong>{{ $idx + 1 }}</strong></td>
-                    <td>{{ $crit->nombre_criterio }}</td>
-                    <td class="text-center">{{ number_format((float) $crit->puntaje_maximo, 2) }} pts</td>
-                    <td class="text-center">&nbsp;</td>
+                    <td class="text-center fw-bold">{{ $i + 1 }}</td>
+                    <td>{{ $integ ? "{$integ->usuario?->usu_primer_apellido} {$integ->usuario?->usu_primer_nombre}" : '' }}</td>
+                    <td class="text-center">{{ $integ?->usuario?->usu_cedula ?? '' }}</td>
+                    <td class="text-center fw-bold">
+                        @if($detEst)
+                            {{ number_format((float)$detEst['total_escala_planilla'], 2) }} / {{ number_format((float)$detEst['nota_escala_20'], 2) }}
+                        @else
+                            &nbsp;
+                        @endif
+                    </td>
                 </tr>
-            @endforeach
-            <tr>
-                <td colspan="2" style="text-align: right; font-weight: bold; background: #f8f9fa;">TOTAL CALIFICACIÓN DEL EQUIPO:</td>
-                <td class="text-center" style="font-weight: bold; background: #f8f9fa;">{{ number_format($totalMax, 2) }} pts</td>
-                <td class="text-center" style="font-weight: bold;">&nbsp;</td>
-            </tr>
+            @endfor
         </tbody>
     </table>
 
-    <div class="section-title">2. Calificación Individualizada por Estudiante</div>
-    <table class="grid">
-        <thead>
-            <tr>
-                <th style="width: 18%;">Cédula</th>
-                <th style="width: 34%;">Apellidos y Nombres</th>
-                <th style="width: 14%;" class="text-center">Asistió (S/N)</th>
-                <th style="width: 16%;" class="text-center">Nota (1 - 20)</th>
-                <th style="width: 18%;" class="text-center">Firma Estudiante</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach($equipo->integrantes->where('ein_status', true) as $integ)
+    <!-- Secciones Grupales -->
+    @if(!empty($plantilla['secciones_grupales']))
+        <table>
+            <thead>
                 <tr>
-                    <td>{{ $integ->usuario?->usu_cedula }}</td>
-                    <td>{{ $integ->usuario?->usu_primer_apellido }} {{ $integ->usuario?->usu_primer_nombre }} {{ $integ->ein_es_lider ? '(Líder)' : '' }}</td>
-                    <td class="text-center">&nbsp;</td>
-                    <td class="text-center">&nbsp;</td>
-                    <td>&nbsp;</td>
+                    <th style="width: 80%;">INDICADORES GRUPALES (Puntaje máximo según instrumento oficial)</th>
+                    <th style="width: 10%;" class="text-center">MAX</th>
+                    <th style="width: 10%;" class="text-center">Ptos.</th>
                 </tr>
-            @endforeach
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @php $acumGrupal = 0; @endphp
+                @foreach($plantilla['secciones_grupales'] as $sec)
+                    @php $subSec = 0; @endphp
+                    <tr class="sec-row">
+                        <td colspan="3">{{ $sec['titulo'] }}</td>
+                    </tr>
+                    @foreach($sec['items'] as $item)
+                        @php
+                            $val = $esRelleno ? ($respuestasGrupales[$item['codigo']] ?? null) : null;
+                            if ($val !== null) $subSec += (float) $val;
+                        @endphp
+                        <tr>
+                            <td>{{ $item['label'] }}</td>
+                            <td class="text-center fw-bold">{{ number_format((float)$item['max'], 2) }}</td>
+                            <td class="text-center fw-bold">{{ $val !== null ? number_format((float)$val, 2) : '' }}</td>
+                        </tr>
+                    @endforeach
+                    @php $acumGrupal += $subSec; @endphp
+                    <tr class="sub-row">
+                        <td>SUB-TOTAL {{ $sec['codigo'] }}</td>
+                        <td class="text-center">{{ number_format((float)$sec['subtotal_max'], 2) }}</td>
+                        <td class="text-center">{{ $esRelleno ? number_format($subSec, 2) : '' }}</td>
+                    </tr>
+                @endforeach
+                <tr class="sub-row">
+                    <td>SUB-TOTAL GRUPAL</td>
+                    <td class="text-center">{{ number_format((float)$plantilla['puntaje_max_grupal'], 2) }}</td>
+                    <td class="text-center">{{ $esRelleno ? number_format((float)$registroGuardado->einst_subtotal_grupal, 2) : '' }}</td>
+                </tr>
+            </tbody>
+        </table>
+    @endif
 
-    <div class="section-title">3. Nivel de Logro y Síntesis Cualitativa</div>
-    <div style="font-size: 8.5pt; margin-bottom: 6px;">
-        <strong>Nivel de Logro:</strong>
-        &nbsp; [ ] Logrado con Excelencia (18-20)
-        &nbsp; [ ] Logrado (16-17.99)
-        &nbsp; [ ] En Proceso (10-15.99)
-        &nbsp; [ ] No Logrado (&lt;10)
-    </div>
+    <!-- Matriz Individual D.- PERTINENCIA DEL ESTUDIANTE -->
+    @if(!empty($plantilla['seccion_individual']))
+        @php $secInd = $plantilla['seccion_individual']; @endphp
+        @if(!empty($secInd['nota_actor']))
+            <div style="font-size: 7.4pt; font-weight: bold; color: #a71d2a; margin-bottom: 2px;">{{ $secInd['nota_actor'] }}</div>
+        @endif
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 52%;">{{ $secInd['titulo'] }}</th>
+                    <th style="width: 8%;" class="text-center">MAX</th>
+                    @for($c = 1; $c <= $maxColsEst; $c++)
+                        <th class="text-center" style="width: {{ round(40 / $maxColsEst, 1) }}%;">{{ $c }}</th>
+                    @endfor
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($secInd['items'] as $item)
+                    <tr>
+                        <td>{{ $item['label'] }}</td>
+                        <td class="text-center fw-bold">{{ number_format((float)$item['max'], 2) }}</td>
+                        @for($c = 0; $c < $maxColsEst; $c++)
+                            @php
+                                $integ = $integrantesActivos[$c] ?? null;
+                                $uid = $integ?->ein_id_usu;
+                                $valInd = ($esRelleno && $uid && isset($respuestasIndividuales[(string)$uid]['items'][$item['codigo']]))
+                                    ? $respuestasIndividuales[(string)$uid]['items'][$item['codigo']] : null;
+                            @endphp
+                            <td class="text-center">{{ $valInd !== null ? number_format((float)$valInd, 2) : '' }}</td>
+                        @endfor
+                    </tr>
+                @endforeach
+                <tr class="sub-row">
+                    <td>SUB-TOTAL INDIVIDUAL ({{ $secInd['codigo'] }})</td>
+                    <td class="text-center">{{ number_format((float)$secInd['subtotal_max'], 2) }}</td>
+                    @for($c = 0; $c < $maxColsEst; $c++)
+                        @php
+                            $integ = $integrantesActivos[$c] ?? null;
+                            $uid = $integ?->ein_id_usu;
+                            $subI = ($esRelleno && $uid && isset($respuestasIndividuales[(string)$uid]['subtotal_individual']))
+                                ? $respuestasIndividuales[(string)$uid]['subtotal_individual'] : null;
+                        @endphp
+                        <td class="text-center">{{ $subI !== null ? number_format((float)$subI, 2) : '' }}</td>
+                    @endfor
+                </tr>
+                <tr class="sub-row">
+                    <td>TOTAL (SUB-TOTAL GRUPAL + SUB-TOTAL INDIVIDUAL)</td>
+                    <td class="text-center">{{ number_format((float)$plantilla['puntaje_max_total'], 2) }}</td>
+                    @for($c = 0; $c < $maxColsEst; $c++)
+                        @php
+                            $integ = $integrantesActivos[$c] ?? null;
+                            $uid = $integ?->ein_id_usu;
+                            $totE = ($esRelleno && $uid && isset($respuestasIndividuales[(string)$uid]['total_escala_planilla']))
+                                ? $respuestasIndividuales[(string)$uid]['total_escala_planilla'] : null;
+                        @endphp
+                        <td class="text-center" style="color: #a71d2a;">{{ $totE !== null ? number_format((float)$totE, 2) : '' }}</td>
+                    @endfor
+                </tr>
+            </tbody>
+        </table>
+    @endif
+
     <div class="obs-box">
-        <strong>Observaciones y Recomendaciones del Evaluador:</strong><br><br>
+        <strong>OBSERVACIONES Y/O RECOMENDACIONES:</strong><br>
+        {{ $esRelleno ? ($registroGuardado->einst_observaciones ?: 'Sin observaciones adicionales.') : '' }}
     </div>
 
-    <div class="section-title">4. Validación y Firmas Autógrafas</div>
-    <table class="firmas">
-        <tr>
-            <td>
-                <div class="linea-firma">
-                    <strong>Jurado Evaluador 1</strong><br>
-                    Nombre y C.I.: ___________________
-                </div>
-            </td>
-            <td>
-                <div class="linea-firma">
-                    <strong>Jurado Evaluador 2</strong><br>
-                    Nombre y C.I.: ___________________
-                </div>
-            </td>
-            <td>
-                <div class="linea-firma">
-                    <strong>Responsable de la Comunidad</strong><br>
-                    Nombre y C.I.: ___________________
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td>
-                <div class="linea-firma">
-                    <strong>Docente de Proyecto</strong><br>
-                    {{ $docente ? "{$docente->usu_primer_nombre} {$docente->usu_primer_apellido}" : '___________________' }}
-                </div>
-            </td>
-            <td>
-                <div class="linea-firma">
-                    <strong>Coordinación PNFI</strong><br>
-                    Sello y Firma
-                </div>
-            </td>
-            <td>
-                <div class="linea-firma">
-                    <strong>Fecha de Consignación</strong><br>
-                    ____ / ____ / 20____
-                </div>
-            </td>
-        </tr>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 35%;">NOMBRES Y APELLIDOS ({{ strtoupper($plantilla['actor_label']) }})</th>
+                <th style="width: 18%;" class="text-center">CÉDULA</th>
+                <th style="width: 25%;">CARGO / INSTITUCIÓN</th>
+                <th style="width: 22%;" class="text-center">FIRMA / SELLO</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{{ $esRelleno ? $registroGuardado->einst_nombre_evaluador : '' }}</td>
+                <td class="text-center">{{ $esRelleno ? ($registroGuardado->einst_cedula_evaluador ?? '') : '' }}</td>
+                <td>{{ $esRelleno ? ($registroGuardado->einst_cargo_institucion ?? '') : '' }}</td>
+                <td style="height: 24px;">&nbsp;</td>
+            </tr>
+        </tbody>
     </table>
 
     <div class="footer">
-        SISCON-PST &bull; Instrumento oficial de respaldo físico ante contingencias de conectividad. Consignar posteriormente en el sistema.
+        Instrumento Oficial PNFI — UPTP "Juan de Jesús Montilla" &bull; {{ $esRelleno && $registroGuardado->einst_es_transcripcion_fisica ? 'Transcrito desde planilla física' : 'SISCON-PST' }}
     </div>
 </body>
 </html>

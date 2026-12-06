@@ -131,6 +131,22 @@ class EvaluacionTrayectoController extends Controller
             (int) $id_proyecto
         );
 
+        $trayectoNum = max(1, min(4, (int) ($data->proyecto->id_trayecto ?: 1)));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
+        $plantillasTrayecto = $instSvc->listarPlantillasDelTrayecto($trayectoNum);
+        $actoresStatus = $instSvc->verificarActoresRequeridos($id_proyecto, (int) $data->proyecto->id_equipo, $trayectoNum);
+        $consolidado100 = $instSvc->calcularConsolidado100PorEstudiante($id_proyecto, (int) $data->proyecto->id_equipo, $trayectoNum);
+        $instrumentosGuardados = DB::table('evaluacion_instrumento_respuestas')
+            ->where('einst_id_proyecto', $id_proyecto)
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(function ($r) {
+                $r->einst_respuestas_grupales = $r->einst_respuestas_grupales ? json_decode($r->einst_respuestas_grupales, true) : [];
+                $r->einst_respuestas_individuales = $r->einst_respuestas_individuales ? json_decode($r->einst_respuestas_individuales, true) : [];
+                return $r;
+            });
+        $actaCerrada = \App\Models\Equipo::estaCerradoPorActaId((int) $data->proyecto->id_equipo);
+
         return Inertia::render('Evaluacion/Recorrido', [
             'proyecto'                => $data->proyecto,
             'semestres'               => $data->semestres,
@@ -140,6 +156,11 @@ class EvaluacionTrayectoController extends Controller
             'socializacionFinal'      => $socializacionFinal,
             'tieneFechaSocializacion' => $tieneFechaSocializacion,
             'metricasIndividuales'    => $metricasIndividuales,
+            'plantillasTrayecto'      => $plantillasTrayecto,
+            'instrumentosGuardados'   => $instrumentosGuardados,
+            'consolidado100'          => $consolidado100,
+            'actoresStatus'           => $actoresStatus,
+            'actaCerrada'             => $actaCerrada,
         ]);
     }
 
@@ -334,15 +355,125 @@ class EvaluacionTrayectoController extends Controller
             ->orderBy('u.usu_primer_nombre')
             ->get();
 
+        $trayectoNum = max(1, min(4, (int) ($recorrido->id_trayecto ?: 1)));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
+        $plantillasOficiales = $instSvc->obtenerPlantillasPorTrayectoYActor($trayectoNum, $rol_evaluador);
+        $integrantes = DB::table('equipo_integrante as ei')
+            ->join('usuario as u', 'u.usu_id', '=', 'ei.ein_id_usu')
+            ->where('ei.ein_id_equ', $recorrido->id_equipo)
+            ->where('ei.ein_status', true)
+            ->select(
+                'u.usu_id',
+                'u.usu_cedula as cedula',
+                DB::raw("CONCAT(u.usu_primer_nombre, ' ', u.usu_primer_apellido) as nombre_completo"),
+                'ei.ein_es_lider as es_lider'
+            )
+            ->get();
+
+        $instrumentosPrevios = DB::table('evaluacion_instrumento_respuestas')
+            ->where('einst_id_proyecto', $recorrido->id_proyecto)
+            ->where('einst_actor', in_array($rol_evaluador, ['tutor', 'docente_proyecto'], true) ? 'docente_proyecto' : $rol_evaluador)
+            ->get()
+            ->keyBy('einst_codigo_instrumento')
+            ->map(function ($r) {
+                $r->einst_respuestas_grupales = $r->einst_respuestas_grupales ? json_decode($r->einst_respuestas_grupales, true) : [];
+                $r->einst_respuestas_individuales = $r->einst_respuestas_individuales ? json_decode($r->einst_respuestas_individuales, true) : [];
+                return $r;
+            });
+
+        $evaluacionContinua = $instSvc->calcularEvaluacionContinuaDocente((int) $recorrido->id_equipo);
+        $actaCerrada = \App\Models\Equipo::estaCerradoPorActaId((int) $recorrido->id_equipo);
+
         return Inertia::render('Evaluacion/Evaluar', [
-            'recorrido'        => $recorrido,
-            'rubrica'          => $rubrica,
-            'criterios'        => $criterios,
-            'rol_evaluador'    => $rol_evaluador,
-            'evaluacionPrevia' => $evaluacionPrevia,
-            'detallesPrevios'  => $detallesPrevios,
-            'profesores'       => $profesores,
+            'recorrido'           => $recorrido,
+            'rubrica'             => $rubrica,
+            'criterios'           => $criterios,
+            'rol_evaluador'       => $rol_evaluador,
+            'evaluacionPrevia'    => $evaluacionPrevia,
+            'detallesPrevios'     => $detallesPrevios,
+            'profesores'          => $profesores,
+            'plantillasOficiales' => $plantillasOficiales,
+            'codigoActivo'        => request('codigo') ?: ($plantillasOficiales[0]['codigo'] ?? null),
+            'esTranscripcion'     => (bool) request('transcripcion', false),
+            'integrantes'         => $integrantes,
+            'evaluacionContinua'  => $evaluacionContinua,
+            'instrumentosPrevios' => $instrumentosPrevios,
+            'actaCerrada'         => $actaCerrada,
         ]);
+    }
+
+    /**
+     * Guarda una evaluación basada en el instrumento oficial del PDF (evaluación directa o transcripción física).
+     */
+    public function guardarInstrumento(Request $request)
+    {
+        $user = auth()->user();
+        if ($user && $user->esCoordinador() && !$user->esProfesor() && !$user->esLider()) {
+            abort(403, 'El rol Coordinador es de supervisión y auditoría; no puede emitir o alterar calificaciones.');
+        }
+        if ($request->filled('id_proyecto')) {
+            $pco = \App\Models\ProyectoComunidad::find($request->id_proyecto);
+            if ($pco && $pco->estaCerradoPorActa()) {
+                return back()->withErrors(['error' => 'Modo Solo Lectura: El Acta Final de este proyecto está cerrada y no permite modificar calificaciones.']);
+            }
+        }
+
+        $request->validate([
+            'id_proyecto'             => 'required|integer|exists:proyecto_comunidad,pco_id',
+            'id_equipo'               => 'required|integer|exists:equipo,equ_id',
+            'id_recorrido'            => 'nullable|integer|exists:recorrido_evaluacion_semestral,id_recorrido',
+            'trayecto'                => 'required|integer|min:1|max:4',
+            'actor'                   => 'required|in:docente_proyecto,jurado,comunidad,estudiante',
+            'codigo_instrumento'      => 'required|string|max:80',
+            'nombre_evaluador'        => 'required|string|min:2|max:150',
+            'cedula_evaluador'        => 'nullable|string|max:50',
+            'cargo_institucion'       => 'nullable|string|max:150',
+            'es_transcripcion_fisica' => 'nullable|boolean',
+            'respuestas_grupales'     => 'nullable|array',
+            'respuestas_individuales' => 'nullable|array',
+            'observaciones'           => 'nullable|string|max:2000',
+            'fecha_evaluacion'        => 'nullable|date',
+        ]);
+
+        try {
+            $res = $this->evaluacionService->guardarInstrumentoOficial($request->all());
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return redirect()->route('evaluaciones.recorrido', $request->id_proyecto)
+            ->with('success', "Instrumento oficial guardado y consolidado correctamente (Promedio: {$res['promedio_20']} / 20 pts).");
+    }
+
+    /**
+     * Cierra formalmente la Socialización Final y genera el Acta Oficial (Pág. 18) verificando actores completos.
+     */
+    public function cerrarActaFinal(Request $request, int $id_proyecto)
+    {
+        $user = auth()->user();
+        if ($user && $user->esCoordinador() && !$user->esProfesor() && !$user->esLider()) {
+            abort(403, 'Solo el Docente de Proyecto puede ejecutar el cierre evaluativo del Acta Final.');
+        }
+
+        $request->validate([
+            'ciudad_acta'                 => 'nullable|string|max:100',
+            'hora_acta'                   => 'nullable|string|max:30',
+            'titulo_optar'                => 'nullable|string|max:180',
+            'certificacion_optar'         => 'nullable|string|max:180',
+            'continua_trayecto'           => 'nullable|boolean',
+            'jurado_institucional_nombre' => 'nullable|string|max:150',
+            'jurado_institucional_cedula' => 'nullable|string|max:50',
+            'vocero_comunidad_nombre'     => 'nullable|string|max:150',
+            'vocero_comunidad_cedula'     => 'nullable|string|max:50',
+        ]);
+
+        try {
+            $acta = $this->evaluacionService->cerrarActaFinalOficial($id_proyecto, $request->all());
+        } catch (\Throwable $e) {
+            return back()->withErrors(['acta' => $e->getMessage()]);
+        }
+
+        return back()->with('success', "Acta Final cerrada e inmutable ({$acta['calificacion_definitiva_cuantitativa']} / 20 pts — {$acta['calificacion_definitiva_cualitativa']}).");
     }
 
     /**
@@ -353,6 +484,12 @@ class EvaluacionTrayectoController extends Controller
         $user = auth()->user();
         if ($user && $user->esCoordinador() && !$user->esProfesor() && !$user->esLider()) {
             abort(403, 'El rol Coordinador es de supervisión y auditoría; no puede emitir o alterar calificaciones.');
+        }
+        if ($request->filled('id_proyecto')) {
+            $pco = \App\Models\ProyectoComunidad::find($request->id_proyecto);
+            if ($pco && $pco->estaCerradoPorActa()) {
+                return back()->withErrors(['error' => 'Modo Solo Lectura: El Acta Final de este proyecto está cerrada y no permite modificar calificaciones.']);
+            }
         }
         $request->validate([
             'id_recorrido'            => 'required|integer|exists:recorrido_evaluacion_semestral,id_recorrido',
@@ -479,13 +616,34 @@ class EvaluacionTrayectoController extends Controller
         $data = $this->evaluacionService->obtenerRecorridoCompleto($id_proyecto);
 
         if (!$data || !$data->acta) {
-            return redirect()->back()->with('error', 'El proyecto aún no cuenta con un Acta Final cerrada. Ambos semestres deben culminar sus evaluaciones.');
+            return redirect()->back()->with('error', 'El proyecto aún no cuenta con un Acta Final cerrada. Todos los actores requeridos deben emitir su evaluación primero.');
+        }
+
+        $trayectoNum = max(1, min(4, (int) ($data->proyecto->id_trayecto ?: 1)));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
+        $verif = $instSvc->verificarActoresRequeridos($id_proyecto, (int) $data->proyecto->id_equipo, $trayectoNum);
+        if (!$verif['todos_completos']) {
+            $faltantes = collect($verif['faltantes'])->pluck('nombre')->implode(', ');
+            return redirect()->back()->with('error', "Generación de Acta bloqueada: faltan calificaciones de: {$faltantes}.");
         }
 
         $acta = $data->acta;
         $proyecto = $data->proyecto;
         $semestres = $data->semestres;
         $integrantes = $data->integrantes;
+        $consolidado100 = $instSvc->calcularConsolidado100PorEstudiante($id_proyecto, (int) $proyecto->id_equipo, $trayectoNum);
+
+        $docente = DB::table('profesor_seccion as ps')
+            ->join('equipo as e', 'e.equ_id_sec', '=', 'ps.pse_id_sec')
+            ->join('usuario as u', 'u.usu_id', '=', 'ps.pse_id_usu')
+            ->where('e.equ_id', $proyecto->id_equipo)
+            ->where('ps.pse_status', true)
+            ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula')
+            ->first();
+
+        $periodo = DB::table('periodos_academicos')->where('activo', true)->value('lapso_academico')
+            ?? DB::table('configuracion')->where('con_clave', 'lapso_academico')->value('con_valor')
+            ?? date('Y') . '-II';
 
         // Generar URL pública de verificación basada en el hash
         $urlVerificacion = route('evaluaciones.verificar', ['hash' => $acta->hash_verificacion]);
@@ -495,6 +653,9 @@ class EvaluacionTrayectoController extends Controller
             'proyecto',
             'semestres',
             'integrantes',
+            'consolidado100',
+            'docente',
+            'periodo',
             'urlVerificacion'
         ))->setPaper('letter', 'portrait');
 
@@ -818,6 +979,22 @@ class EvaluacionTrayectoController extends Controller
         $esDiaDeSocializacion = !$fechaSocFinal || now()->toDateString() >= Carbon::parse($fechaSocFinal)->toDateString();
         $pinVerificado = empty($proyecto->pin_defensa) || session("jurado_pin_ok_{$token}") === true;
 
+        $trayectoNum = max(1, min(4, (int) ($equipo->equ_id_tra ?: 1)));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
+        $plantillaJurado = $instSvc->obtenerPlantilla($trayectoNum, 'jurado');
+        $plantillaComunidad = $instSvc->obtenerPlantilla($trayectoNum, 'comunidad');
+        $instrumentosPrevios = DB::table('evaluacion_instrumento_respuestas')
+            ->where('einst_id_proyecto', $proyecto->pco_id)
+            ->whereIn('einst_actor', ['jurado', 'comunidad'])
+            ->get()
+            ->map(function ($r) {
+                $r->einst_respuestas_grupales = $r->einst_respuestas_grupales ? json_decode($r->einst_respuestas_grupales, true) : [];
+                $r->einst_respuestas_individuales = $r->einst_respuestas_individuales ? json_decode($r->einst_respuestas_individuales, true) : [];
+                return $r;
+            });
+        $consolidado100 = $instSvc->calcularConsolidado100PorEstudiante((int) $proyecto->pco_id, (int) $equipo->equ_id, $trayectoNum);
+        $actaCerrada = \App\Models\Equipo::estaCerradoPorActaId((int) $equipo->equ_id);
+
         return Inertia::render('Evaluacion/PanelJurado', [
             'token'                   => $token,
             'tiempo_restante_texto'   => $tiempoRestanteTexto,
@@ -838,6 +1015,13 @@ class EvaluacionTrayectoController extends Controller
             'socializaciones'         => $socializaciones,
             'integrantes_detalles'    => $integrantesDetalles,
             'evaluaciones_token'      => $evaluacionesToken,
+            'plantillas_por_rol'      => [
+                'jurado'    => $plantillaJurado,
+                'comunidad' => $plantillaComunidad,
+            ],
+            'instrumentos_previos'    => $instrumentosPrevios,
+            'consolidado_100'         => $consolidado100,
+            'acta_cerrada'            => $actaCerrada,
         ]);
     }
 
@@ -870,51 +1054,124 @@ class EvaluacionTrayectoController extends Controller
     /**
      * Exporta la Planilla Oficial de Evaluación en blanco (PDF) para respaldo híbrido / firma autógrafa.
      */
-    public function exportarPlanillaEvaluacionPdf(int $id_equipo)
+    public function exportarPlanillaEvaluacionPdf(Request $request, int $id_equipo)
     {
         $equipo = Equipo::with([
             'seccion.trayecto',
             'seccion.turno',
             'trayecto',
             'integrantes.usuario',
-            'proyectoComunidad.comunidad',
+            'proyectoComunidad.comunidad.responsables.usuario',
+            'tutor',
             'socializaciones.tipoSocializacion',
         ])->findOrFail($id_equipo);
 
-        $socFinal = $equipo->socializaciones->first(fn($s) => $s->tipoSocializacion?->tso_orden === 2);
+        $proyecto = $equipo->proyectoComunidad;
+        $trayectoNum = max(1, min(4, (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1))));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
 
-        $rubrica = DB::table('rubricas')
-            ->where('id_trayecto', $equipo->equ_id_tra)
-            ->where('semestre', 'Semestre 2')
-            ->where('rol_evaluador', 'jurado')
-            ->where('activo', true)
-            ->first();
-
-        $criterios = $rubrica
-            ? DB::table('criterios_rubrica')->where('id_rubrica', $rubrica->id_rubrica)->orderBy('orden')->get()
-            : collect([
-                (object) ['nombre_criterio' => 'Presentación y Dominio Técnico del Proyecto', 'puntaje_maximo' => 5.00],
-                (object) ['nombre_criterio' => 'Calidad Metodológica e Informe Técnico', 'puntaje_maximo' => 5.00],
-                (object) ['nombre_criterio' => 'Funcionamiento del Producto / Sistema Sociotecnológico', 'puntaje_maximo' => 6.00],
-                (object) ['nombre_criterio' => 'Impacto y Pertinencia Comunitaria', 'puntaje_maximo' => 4.00],
-            ]);
+        $tipo = $request->query('tipo', 'instrumento'); // instrumento | resumen | visitas
+        $modo = $request->query('modo', 'blanco');      // blanco | relleno
+        $actor = $request->query('actor', 'jurado');
+        $codigo = $request->query('codigo');
 
         $docente = DB::table('profesor_seccion as ps')
             ->join('usuario as u', 'u.usu_id', '=', 'ps.pse_id_usu')
             ->where('ps.pse_id_sec', $equipo->equ_id_sec)
             ->where('ps.pse_status', true)
-            ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula')
+            ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula', 'u.usu_telefono', 'u.usu_email')
             ->first();
 
-        $pdf = Pdf::loadView('pdf.planilla_evaluacion_jurado', [
-            'equipo'    => $equipo,
-            'proyecto'  => $equipo->proyectoComunidad,
-            'socFinal'  => $socFinal,
-            'criterios' => $criterios,
-            'docente'   => $docente,
+        $periodo = DB::table('periodos_academicos')->where('activo', true)->value('lapso_academico')
+            ?? DB::table('configuracion')->where('con_clave', 'lapso_academico')->value('con_valor')
+            ?? date('Y') . '-II';
+
+        $tutor = DB::table('tutor as t')
+            ->leftJoin('usuario as u', 'u.usu_id', '=', 't.tut_id_usu')
+            ->where('t.tut_id_equ', $equipo->equ_id)
+            ->where('t.tut_status', true)
+            ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula', 'u.usu_telefono', 'u.usu_email')
+            ->first();
+
+        $responsable = DB::table('responsable_comunidad as rc')
+            ->join('usuario as u', 'u.usu_id', '=', 'rc.rco_id_usu')
+            ->where('rc.rco_id_com', $proyecto?->pco_id_com ?? 0)
+            ->where('rc.rco_status', true)
+            ->select('u.usu_primer_nombre', 'u.usu_primer_apellido', 'u.usu_cedula', 'u.usu_telefono', 'u.usu_email')
+            ->first();
+
+        // 1. Planilla Resumen PST / Control de Visitas (Págs. 3-16 del PDF)
+        if (in_array($tipo, ['resumen', 'visitas'], true)) {
+            $unidadesCurriculares = $instSvc->obtenerUnidadesCurricularesPorTrayecto($trayectoNum);
+            $visitas = DB::table('seguimiento_equipo as se')
+                ->join('punto_control as pc', 'pc.puc_id', '=', 'se.seq_id_puc')
+                ->where('se.seq_id_equ', $equipo->equ_id)
+                ->select('se.*', 'pc.puc_nombre', 'pc.puc_fecha_limite')
+                ->orderBy('pc.puc_orden')
+                ->get();
+
+            $pdf = Pdf::loadView('pdf.planilla_resumen_pst', [
+                'equipo'               => $equipo,
+                'proyecto'             => $proyecto,
+                'trayectoNum'          => $trayectoNum,
+                'modo'                 => $modo,
+                'tipo'                 => $tipo,
+                'docente'              => $docente,
+                'tutor'                => $tutor,
+                'responsable'          => $responsable,
+                'periodo'              => $periodo,
+                'unidadesCurriculares' => $unidadesCurriculares,
+                'visitas'              => $visitas,
+            ])->setPaper('letter', 'portrait');
+
+            return $pdf->stream('Planilla_' . ($tipo === 'visitas' ? 'Control_Visitas' : 'Resumen_PST') . '_' . $equipo->codigo_archivo . '.pdf');
+        }
+
+        // 2. Planillas de Evaluación (Comunidad, Jurado/Institución, Docente, Autoevaluación)
+        $plantilla = $instSvc->obtenerPlantilla($trayectoNum, $actor, $codigo)
+            ?? $instSvc->obtenerPlantilla($trayectoNum, 'jurado');
+
+        $socFinal = $equipo->socializaciones->first(fn($s) => $s->tipoSocializacion?->tso_orden === 2);
+
+        $registroGuardado = null;
+        $respuestasGrupales = [];
+        $respuestasIndividuales = [];
+        if ($modo === 'relleno' && $proyecto && $plantilla) {
+            $registroGuardado = DB::table('evaluacion_instrumento_respuestas')
+                ->where('einst_id_proyecto', $proyecto->pco_id)
+                ->where('einst_codigo_instrumento', $plantilla['codigo'])
+                ->orderByDesc('updated_at')
+                ->first();
+
+            if ($registroGuardado) {
+                $respuestasGrupales = $registroGuardado->einst_respuestas_grupales
+                    ? json_decode($registroGuardado->einst_respuestas_grupales, true) : [];
+                $respuestasIndividuales = $registroGuardado->einst_respuestas_individuales
+                    ? json_decode($registroGuardado->einst_respuestas_individuales, true) : [];
+            }
+        }
+
+        $vistaPdf = (!empty($plantilla['es_autoevaluacion']) || $actor === 'estudiante')
+            ? 'pdf.planilla_autoevaluacion'
+            : 'pdf.planilla_evaluacion_jurado';
+
+        $pdf = Pdf::loadView($vistaPdf, [
+            'equipo'                 => $equipo,
+            'proyecto'               => $proyecto,
+            'socFinal'               => $socFinal,
+            'plantilla'              => $plantilla,
+            'trayectoNum'            => $trayectoNum,
+            'modo'                   => $modo,
+            'periodo'                => $periodo,
+            'docente'                => $docente,
+            'responsable'            => $responsable,
+            'registroGuardado'       => $registroGuardado,
+            'respuestasGrupales'     => $respuestasGrupales,
+            'respuestasIndividuales' => $respuestasIndividuales,
         ])->setPaper('letter', 'portrait');
 
-        $nombre = 'Planilla_Evaluacion_PST_' . $equipo->codigo_archivo . '.pdf';
+        $sufijo = $modo === 'relleno' ? 'Rellena' : 'Blanco';
+        $nombre = "Planilla_{$plantilla['codigo']}_{$sufijo}_{$equipo->codigo_archivo}.pdf";
         return $pdf->stream($nombre);
     }
 
@@ -932,6 +1189,51 @@ class EvaluacionTrayectoController extends Controller
         $expiraAt = $proyecto->token_jurado_expira_at ? Carbon::parse($proyecto->token_jurado_expira_at) : null;
         if (!$expiraAt || now()->greaterThan($expiraAt)) {
             return back()->with('error', 'El enlace de evaluación ha expirado. Debe solicitar uno nuevo al Docente de Proyecto.');
+        }
+
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $proyecto->pco_id_equ)) {
+            return back()->withErrors(['error' => 'Modo Solo Lectura: El Acta Final de este proyecto ya está cerrada y no permite modificar calificaciones.']);
+        }
+
+        // Si viene evaluación estructurada con plantilla oficial (indicadores grupales + individuales)
+        if ($request->filled('codigo_instrumento')) {
+            $request->validate([
+                'rol_evaluador'           => 'required|in:jurado,comunidad',
+                'codigo_instrumento'      => 'required|string|max:80',
+                'nombre_evaluador'        => 'required|string|min:3|max:150',
+                'cedula_evaluador'        => 'required|string|min:4|max:50',
+                'institucion_evaluador'   => 'nullable|string|max:150',
+                'respuestas_grupales'     => 'nullable|array',
+                'respuestas_individuales' => 'nullable|array',
+                'observacion_cualitativa' => 'required|string|min:10|max:2000',
+                'nivel_logro_cualitativo' => 'required|in:Logrado con Excelencia,Logrado,En Proceso,No Logrado',
+            ]);
+
+            $equipoRow = DB::table('equipo')->where('equ_id', $proyecto->pco_id_equ)->first();
+            $trayectoNum = max(1, min(4, (int) ($equipoRow?->equ_id_tra ?: 1)));
+
+            try {
+                $this->evaluacionService->guardarInstrumentoOficial([
+                    'id_proyecto'             => $proyecto->pco_id,
+                    'id_equipo'               => $proyecto->pco_id_equ,
+                    'trayecto'                => $trayectoNum,
+                    'actor'                   => $request->rol_evaluador,
+                    'codigo_instrumento'      => $request->codigo_instrumento,
+                    'nombre_evaluador'        => $request->nombre_evaluador,
+                    'cedula_evaluador'        => $request->cedula_evaluador,
+                    'cargo_institucion'       => $request->institucion_evaluador,
+                    'token_usado'             => $token,
+                    'respuestas_grupales'     => $request->input('respuestas_grupales', []),
+                    'respuestas_individuales' => $request->input('respuestas_individuales', []),
+                    'observaciones'           => $request->observacion_cualitativa,
+                    'nivel_logro_cualitativo' => $request->nivel_logro_cualitativo,
+                    'es_transcripcion_fisica' => false,
+                ]);
+            } catch (\Throwable $e) {
+                return back()->withErrors(['error' => $e->getMessage()]);
+            }
+
+            return back()->with('success', '¡Calificación con plantilla oficial registrada exitosamente! Se consolidaron los subtotales grupales, individuales y el porcentaje del acta.');
         }
 
         $request->validate([
@@ -1073,11 +1375,18 @@ class EvaluacionTrayectoController extends Controller
                     );
                 }
 
-                DB::table('socializacion')->where('soc_id', $socFinal->soc_id)->update([
+                $trayectoNum = max(1, min(4, (int) (DB::table('equipo')->where('equ_id', $idEquipo)->value('equ_id_tra') ?: 1)));
+                $actoresOk = app(\App\Services\InstrumentosPstService::class)
+                    ->verificarActoresRequeridos((int) $idProyecto, (int) $idEquipo, $trayectoNum)['todos_completos'];
+
+                $updateSoc = [
                     'soc_apto'       => true,
-                    'soc_aprobado'   => $promedioEquipo >= 16.00,
                     'soc_updated_at' => now(),
-                ]);
+                ];
+                if ($actoresOk) {
+                    $updateSoc['soc_aprobado'] = $promedioEquipo >= 16.00;
+                }
+                DB::table('socializacion')->where('soc_id', $socFinal->soc_id)->update($updateSoc);
             }
         });
 

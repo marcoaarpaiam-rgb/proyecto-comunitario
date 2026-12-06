@@ -633,6 +633,12 @@ Route::middleware(['auth', 'rol:lider'])
     Route::get('historial-academico',
         [App\Http\Controllers\Lider\LiderController::class, 'historialAcademico'])
         ->name('historial-academico');
+    Route::get('autoevaluacion',
+        [App\Http\Controllers\Lider\LiderController::class, 'autoevaluacion'])
+        ->name('autoevaluacion');
+    Route::post('autoevaluacion',
+        [App\Http\Controllers\Lider\LiderController::class, 'guardarAutoevaluacion'])
+        ->name('autoevaluacion.store');
     
 
     Route::get('carta', function () {
@@ -690,6 +696,8 @@ Route::middleware(['auth'])->prefix('evaluaciones')->name('evaluaciones.')->grou
     Route::get('/recorrido/{id_proyecto}', [EvaluacionTrayectoController::class, 'recorrido'])->name('recorrido');
     Route::get('/evaluar/{id_recorrido}/{rol_evaluador}', [EvaluacionTrayectoController::class, 'evaluar'])->name('evaluar');
     Route::post('/guardar', [EvaluacionTrayectoController::class, 'guardarEvaluacion'])->name('guardar');
+    Route::post('/guardar-instrumento', [EvaluacionTrayectoController::class, 'guardarInstrumento'])->name('guardar-instrumento');
+    Route::post('/cerrar-acta/{id_proyecto}', [EvaluacionTrayectoController::class, 'cerrarActaFinal'])->name('cerrar-acta');
     Route::get('/pdf/{id_proyecto}', [EvaluacionTrayectoController::class, 'generarActaPdf'])->name('pdf');
     Route::get('/planilla-pdf/{id_equipo}', [EvaluacionTrayectoController::class, 'exportarPlanillaEvaluacionPdf'])->name('planilla-pdf');
     Route::post('/pin/{id_proyecto}', [EvaluacionTrayectoController::class, 'generarPin'])->name('pin.generar');

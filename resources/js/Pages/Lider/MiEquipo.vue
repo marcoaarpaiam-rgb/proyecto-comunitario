@@ -35,6 +35,10 @@
             </div>
             <div class="content">
                 <BannerComunidadPendiente />
+                <div v-if="actaCerrada" class="alert alert-dark border-start border-4 border-danger shadow-sm mb-3">
+                    <i class="bi bi-shield-lock-fill text-danger me-2"></i>
+                    <strong>Modo Solo Lectura:</strong> El Acta Final de este proyecto ya fue cerrada. No se permiten cambios de integrantes, comunidad, puntos de control ni notas.
+                </div>
                 <div style="margin-bottom: 1.25rem">
                     <h4
                         style="
@@ -716,6 +720,7 @@ import SelectBuscable from "@/Components/SelectBuscable.vue";
 
 const props = defineProps({
     equipo: Object,
+    actaCerrada: { type: Boolean, default: false },
     cartaAprobada: { type: Boolean, default: false },
     puntosControl: { type: Array, default: () => [] },
     tutor: Object,

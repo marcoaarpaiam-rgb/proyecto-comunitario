@@ -163,6 +163,17 @@ class PuntoControlController extends Controller
             ? TipoEncuentro::where('tep_activo', true)->orderBy('tep_id')->get()
             : collect([]);
 
+        $cerradosIds = \Illuminate\Support\Facades\DB::table('actas_finales_trayecto')
+            ->where('cerrada', true)
+            ->pluck('id_equipo')
+            ->flip()
+            ->all();
+
+        $equipos->each(function ($eq) use ($cerradosIds) {
+            $eq->acta_cerrada = isset($cerradosIds[$eq->equ_id])
+                || (bool) ($eq->proyectoComunidad?->pco_cerrado_aplazado);
+        });
+
         return Inertia::render('Profesor/PuntosControl', [
             'puntosControl'       => $puntos,
             'equipos'             => $equipos,
@@ -195,6 +206,15 @@ class PuntoControlController extends Controller
         } else {
             $this->autorizarEquipoId($request->puc_id_equ);
             $equiposDestino = collect([\App\Models\Equipo::findOrFail($request->puc_id_equ)]);
+        }
+
+        // Regla de negocio: Bloquear creación si el equipo ya tiene Acta Final cerrada
+        $equiposCerrados = $equiposDestino->filter(fn($eq) => $eq->estaCerradoPorActa());
+        if ($equiposCerrados->isNotEmpty()) {
+            $codigos = $equiposCerrados->pluck('equ_codigo')->implode(', ');
+            return back()->withErrors([
+                'puc_id_equ' => "Modo Solo Lectura: El equipo {$codigos} ya posee un Acta Final cerrada (Aprobado o Aplazado) y no permite crear ni modificar puntos de control.",
+            ]);
         }
 
         // Regla de negocio: Verificar esquema de evaluación configurado por sección
@@ -326,6 +346,18 @@ class PuntoControlController extends Controller
         $punto = PuntoControl::findOrFail($id);
 
         $this->autorizarEquipoId($punto->puc_id_equ);
+
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $punto->puc_id_equ)) {
+            return back()->withErrors([
+                'error' => 'Modo Solo Lectura: El proyecto ya posee un Acta Final cerrada y no permite reprogramar puntos de control.',
+            ]);
+        }
+
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $punto->puc_id_equ)) {
+            return back()->withErrors([
+                'seq_cumplido' => 'Modo Solo Lectura: El proyecto ya posee un Acta Final cerrada y no permite modificar puntos de control o notas.',
+            ]);
+        }
 
         // Validar programación del siguiente punto de control (si se proporcionó y no es último punto)
         $crearSiguiente = $request->boolean('seq_cumplido')
@@ -645,6 +677,18 @@ class PuntoControlController extends Controller
 
         $this->autorizarEquipoId($punto->puc_id_equ);
 
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $punto->puc_id_equ)) {
+            return back()->withErrors([
+                'error' => 'Modo Solo Lectura: El proyecto ya posee un Acta Final cerrada y no permite reprogramar puntos de control.',
+            ]);
+        }
+
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $punto->puc_id_equ)) {
+            return back()->withErrors([
+                'seq_cumplido' => 'Modo Solo Lectura: El proyecto ya posee un Acta Final cerrada y no permite modificar puntos de control o notas.',
+            ]);
+        }
+
         // Validar programación del siguiente punto de control (si se proporcionó y no es último punto)
         $crearSiguiente = $request->boolean('seq_cumplido')
             && !$request->boolean('es_ultimo_punto')
@@ -733,6 +777,10 @@ class PuntoControlController extends Controller
     {
         $punto = PuntoControl::findOrFail($id);
         $this->autorizarEquipoId($punto->puc_id_equ);
+
+        if (\App\Models\Equipo::estaCerradoPorActaId((int) $punto->puc_id_equ)) {
+            return back()->withErrors(['error' => 'Modo Solo Lectura: El proyecto ya posee un Acta Final cerrada y no permite eliminar puntos de control.']);
+        }
 
         // No eliminar si ya fue evaluado
         $seguimientoExistente = SeguimientoEquipo::where('seq_id_equ', $punto->puc_id_equ)

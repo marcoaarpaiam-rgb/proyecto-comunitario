@@ -107,4 +107,20 @@ class ProyectoComunidad extends Model
     {
         return $this->hasOne(CartaPresentacion::class, 'cpr_id_pco', 'pco_id');
     }
+
+    /**
+     * Indica si el proyecto cuenta con Acta Final cerrada (Aprobado o Aplazado),
+     * quedando en modo estrictamente solo lectura.
+     */
+    public function estaCerradoPorActa(): bool
+    {
+        if ((bool) $this->pco_cerrado_aplazado) {
+            return true;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('actas_finales_trayecto')
+            ->where('id_proyecto', $this->pco_id)
+            ->where('cerrada', true)
+            ->exists();
+    }
 }

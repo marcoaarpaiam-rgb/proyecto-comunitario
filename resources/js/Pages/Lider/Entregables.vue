@@ -397,16 +397,14 @@
                                     type="file"
                                     class="form-control"
                                     :class="{ 'is-invalid': errores.archivo }"
-                                    @change="
-                                        form.archivo = $event.target.files[0]
-                                    "
-                                    accept=".pdf,.doc,.docx,.zip"
+                                    @change="onFileSelected"
+                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.zip,.png,.jpg,.jpeg"
                                 />
                                 <div
                                     class="form-text"
                                     style="color: var(--text-muted)"
                                 >
-                                    PDF, Word o ZIP. Máx 10MB.
+                                    PDF, Word, Excel, PowerPoint, ZIP o imágenes. Máx. 30 MB.
                                 </div>
                                 <div
                                     v-if="errores.archivo"
@@ -647,6 +645,22 @@ const guardar = () => {
             modal?.hide();
         },
     });
+};
+const onFileSelected = (event) => {
+    const file = event.target.files?.[0] || null;
+    if (file && file.size > 30 * 1024 * 1024) {
+        errores.value = {
+            ...errores.value,
+            archivo: "El archivo supera el límite máximo permitido de 30 MB.",
+        };
+        form.value.archivo = null;
+        event.target.value = "";
+        return;
+    }
+    if (errores.value?.archivo) {
+        delete errores.value.archivo;
+    }
+    form.value.archivo = file;
 };
 const notifNoLeidas = ref(0);
 onMounted(() => {

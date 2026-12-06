@@ -145,11 +145,11 @@ class LiderController extends Controller
             'entr_id_tet'         => 'nullable|exists:tipo_entregable_trayecto,tet_id',
             'entr_id_cep'         => 'nullable|exists:catalogo_entregables_pnfi,cep_id',
             'entr_nombre_archivo' => 'required|string|max:255',
-            'archivo'             => 'required|file|max:20480|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,odt,zip,png,jpg,jpeg',
+            'archivo'             => 'required|file|max:30720|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx,odt,zip,png,jpg,jpeg',
         ], [
             'entr_nombre_archivo.required' => 'El nombre del archivo es obligatorio.',
             'archivo.required'             => 'Debes seleccionar un archivo.',
-            'archivo.max'                  => 'El archivo no puede superar 20MB.',
+            'archivo.max'                  => 'El archivo no puede superar 30 MB.',
         ]);
 
         if (empty($request->entr_id_tet) && empty($request->entr_id_cep)) {
@@ -426,6 +426,7 @@ class LiderController extends Controller
 
         return Inertia::render('Lider/MiEquipo', [
             'equipo' => $equipo,
+            'actaCerrada' => $equipo->estaCerradoPorActa(),
             'cartaAprobada' => $cartaAprobada,
             'puntosControl' => $cartaAprobada ? $puntosControl : collect([]),
             'diagnostico' => $diagnostico,
@@ -472,6 +473,7 @@ class LiderController extends Controller
 
         return Inertia::render('Lider/MiProyecto', [
             'equipo'             => $equipo,
+            'actaCerrada'        => $equipo->estaCerradoPorActa(),
             'responsable'        => $responsable,
             'comunidades'        => \App\Models\Comunidad::where('com_status', true)
                                      ->with([
@@ -499,6 +501,9 @@ class LiderController extends Controller
         $equipo = $this->getEquipo();
         if (!$equipo) {
             return back()->withErrors(['equipo' => 'No tienes equipo activo asignado como líder.']);
+        }
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors(['proyecto' => 'Modo Solo Lectura: El Acta Final de tu proyecto ya fue cerrada; no se puede modificar la comunidad.']);
         }
 
         if ($equipo->proyectoComunidad && ($equipo->proyectoComunidad->pco_comunidad_aprobada || $equipo->proyectoComunidad->pco_fecha_aprobacion)) {
@@ -1015,5 +1020,97 @@ class LiderController extends Controller
         abort_unless($socAprobada, 403, 'El paquete ZIP para el Repositorio Institucional se habilita al aprobar la Socialización Final.');
 
         return app(\App\Http\Controllers\Coordinador\EquipoController::class)->generarPaqueteCierre($equipo->equ_id);
+    }
+
+    public function autoevaluacion()
+    {
+        $equipo = $this->getEquipo();
+        if (!$equipo) {
+            return redirect()->route('lider.dashboard')->with('error', 'No tienes un equipo activo asignado.');
+        }
+
+        $trayecto = max(1, min(4, (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1))));
+        $instSvc = app(\App\Services\InstrumentosPstService::class);
+        $plantilla = $instSvc->obtenerPlantilla($trayecto, 'estudiante', 'autoevaluacion');
+
+        $proyecto = $equipo->proyectoComunidad;
+        $respuestasGuardadas = [];
+        $consolidado100 = null;
+
+        if ($proyecto) {
+            $reg = \Illuminate\Support\Facades\DB::table('evaluacion_instrumento_respuestas')
+                ->where('einst_id_proyecto', $proyecto->pco_id)
+                ->where('einst_actor', 'estudiante')
+                ->where('einst_codigo_instrumento', 'autoevaluacion')
+                ->first();
+
+            if ($reg && $reg->einst_respuestas_individuales) {
+                $respuestasGuardadas = json_decode($reg->einst_respuestas_individuales, true) ?: [];
+            }
+
+            $consolidado100 = $instSvc->calcularConsolidado100PorEstudiante(
+                (int) $proyecto->pco_id,
+                (int) $equipo->equ_id,
+                $trayecto
+            );
+        }
+
+        return Inertia::render('Lider/Autoevaluacion', [
+            'equipo'              => $equipo,
+            'proyecto'            => $proyecto,
+            'trayecto'            => $trayecto,
+            'plantilla'           => $plantilla,
+            'integrantes'         => $equipo->integrantes->map(fn($i) => [
+                'usu_id'          => $i->ein_id_usu,
+                'cedula'          => $i->usuario?->usu_cedula,
+                'nombre_completo' => trim(($i->usuario?->usu_primer_nombre ?? '') . ' ' . ($i->usuario?->usu_primer_apellido ?? '')),
+                'es_lider'        => (bool) $i->ein_es_lider,
+            ])->values(),
+            'respuestasGuardadas' => $respuestasGuardadas,
+            'consolidado100'      => $consolidado100,
+            'actaCerrada'         => $equipo->estaCerradoPorActa(),
+            'plantillasPdf'       => $instSvc->listarPlantillasDelTrayecto($trayecto),
+        ]);
+    }
+
+    public function guardarAutoevaluacion(Request $request)
+    {
+        $equipo = $this->getEquipo();
+        if (!$equipo || !$equipo->proyectoComunidad) {
+            return back()->withErrors(['equipo' => 'El equipo aún no tiene un proyecto comunitario vinculado.']);
+        }
+
+        if ($equipo->estaCerradoPorActa()) {
+            return back()->withErrors(['error' => 'Modo Solo Lectura: El Acta Final ya fue cerrada y no se pueden modificar autoevaluaciones.']);
+        }
+
+        $request->validate([
+            'respuestas_individuales' => 'required|array|min:1',
+            'observaciones'           => 'nullable|string|max:1500',
+        ]);
+
+        $trayecto = max(1, min(4, (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1))));
+        $user = auth()->user();
+
+        try {
+            app(\App\Services\EvaluacionTrayectoService::class)->guardarInstrumentoOficial([
+                'id_proyecto'             => $equipo->proyectoComunidad->pco_id,
+                'id_equipo'               => $equipo->equ_id,
+                'trayecto'                => $trayecto,
+                'actor'                   => 'estudiante',
+                'codigo_instrumento'      => 'autoevaluacion',
+                'id_evaluador_usu'        => $user?->usu_id,
+                'nombre_evaluador'        => trim(($user?->usu_primer_nombre ?? '') . ' ' . ($user?->usu_primer_apellido ?? '')),
+                'cedula_evaluador'        => $user?->usu_cedula,
+                'respuestas_grupales'     => [],
+                'respuestas_individuales' => $request->input('respuestas_individuales', []),
+                'observaciones'           => $request->input('observaciones', ''),
+                'es_transcripcion_fisica' => false,
+            ]);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Autoevaluación estudiantil (10%) guardada y consolidada correctamente.');
     }
 }

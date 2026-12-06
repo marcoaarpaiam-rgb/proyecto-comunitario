@@ -110,8 +110,144 @@
                     </ul>
                 </div>
 
-                <!-- Formulario de Evaluación -->
-                <form @submit.prevent="submitEvaluacion">
+                <!-- Modo Solo Lectura si Acta Final Cerrada -->
+                <div v-if="actaCerrada" class="alert alert-danger border-2 fw-bold shadow-sm mb-4 rounded-3">
+                    <i class="bi bi-shield-lock-fill me-2"></i>
+                    Modo Solo Lectura: El Acta Final de este proyecto ya fue cerrada. No se pueden modificar notas ni instrumentos.
+                </div>
+
+                <!-- EVALUACIÓN CON PLANTILLA OFICIAL DEL PDF (POR TRAYECTO Y ACTOR) -->
+                <div v-if="plantillasOficiales && plantillasOficiales.length">
+                    <!-- Resumen de Evaluación Continua del Docente (desde día 1) -->
+                    <div
+                        v-if="['docente_proyecto', 'tutor'].includes(rol_evaluador) && evaluacionContinua"
+                        class="card border-0 shadow-sm mb-4 rounded-3 border-start border-4 border-primary"
+                    >
+                        <div class="card-header bg-white py-2 px-3 fw-bold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <span><i class="bi bi-activity text-primary me-2"></i>Evaluación Continua del Docente (Puntos de Control desde el Día 1)</span>
+                            <span class="badge bg-primary">
+                                Puntos Cumplidos: {{ evaluacionContinua.puntos_cumplidos }} / {{ evaluacionContinua.puntos_total }} ({{ evaluacionContinua.porcentaje_cumpl }}%)
+                            </span>
+                        </div>
+                        <div class="card-body p-3 small">
+                            <div class="d-flex flex-wrap gap-3 align-items-center">
+                                <div>
+                                    <strong>Nota Continua Base (0–20):</strong>
+                                    <span class="fs-5 fw-bold text-primary ms-1">
+                                        {{ evaluacionContinua.nota_continua_20 !== null ? Number(evaluacionContinua.nota_continua_20).toFixed(2) : 'Sin seguimientos' }}
+                                    </span>
+                                </div>
+                                <div class="text-muted">
+                                    Esta evaluación continua acumulada (30% del componente Docente) se consolida automáticamente junto a los instrumentos oficiales de cierre del trayecto (70% del componente Docente).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selector de Plantilla Oficial cuando el Actor tiene varios instrumentos en el Trayecto -->
+                    <div v-if="plantillasOficiales.length > 1" class="mb-3 d-flex flex-wrap gap-2">
+                        <button
+                            v-for="pl in plantillasOficiales"
+                            :key="pl.codigo"
+                            type="button"
+                            class="btn btn-sm fw-bold rounded-pill px-3"
+                            :class="codigoPlantillaSel === pl.codigo ? 'btn-danger' : 'btn-outline-secondary bg-white'"
+                            @click="codigoPlantillaSel = pl.codigo"
+                        >
+                            <i class="bi bi-file-earmark-text me-1"></i>{{ pl.titulo }} ({{ pl.puntaje_max_total }} pts)
+                        </button>
+                    </div>
+
+                    <form @submit.prevent="submitInstrumentoOficial">
+                        <div class="card shadow-sm border-0 mb-4 rounded-3">
+                            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <h5 class="fw-bold mb-0"><i class="bi bi-person-badge text-danger me-2"></i>Datos del Evaluador / Respaldo Físico</h5>
+                                <div class="d-flex gap-2">
+                                    <a
+                                        :href="`/evaluaciones/planilla-pdf/${recorrido.id_equipo}?actor=${actorNormalizado}&codigo=${codigoPlantillaSel}&modo=blanco`"
+                                        target="_blank"
+                                        class="btn btn-sm btn-outline-secondary rounded-pill"
+                                    >
+                                        <i class="bi bi-file-pdf me-1"></i>PDF en Blanco
+                                    </a>
+                                    <a
+                                        :href="`/evaluaciones/planilla-pdf/${recorrido.id_equipo}?actor=${actorNormalizado}&codigo=${codigoPlantillaSel}&modo=relleno`"
+                                        target="_blank"
+                                        class="btn btn-sm btn-outline-danger rounded-pill"
+                                    >
+                                        <i class="bi bi-file-earmark-check me-1"></i>PDF Rellena
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="card-body p-3">
+                                <div class="form-check form-switch mb-3">
+                                    <input
+                                        id="chkTranscripcion"
+                                        v-model="formInst.es_transcripcion_fisica"
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        :disabled="actaCerrada"
+                                    />
+                                    <label class="form-check-label fw-bold small text-primary" for="chkTranscripcion">
+                                        Transcripción desde Planilla Física (respaldo ante fallos de luz o internet)
+                                    </label>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold">Nombres y Apellidos del Evaluador <span class="text-danger">*</span></label>
+                                        <input v-model="formInst.nombre_evaluador" type="text" class="form-control form-control-sm" :disabled="actaCerrada" required />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Cédula de Identidad</label>
+                                        <input v-model="formInst.cedula_evaluador" type="text" class="form-control form-control-sm" :disabled="actaCerrada" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Cargo / Institución / Comunidad</label>
+                                        <input v-model="formInst.cargo_institucion" type="text" class="form-control form-control-sm" :disabled="actaCerrada" />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold">Fecha</label>
+                                        <input v-model="formInst.fecha_evaluacion" type="date" class="form-control form-control-sm" :disabled="actaCerrada" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <InstrumentoEvaluacionForm
+                            :plantilla="plantillaActiva"
+                            :integrantes="integrantes"
+                            :respuestas-grupales-iniciales="registroPrevioInst?.einst_respuestas_grupales || {}"
+                            :respuestas-individuales-iniciales="registroPrevioInst?.einst_respuestas_individuales || {}"
+                            :readonly="actaCerrada"
+                            @change="onInstrumentoChange"
+                        />
+
+                        <div class="card shadow-sm border-0 mb-4 rounded-3">
+                            <div class="card-body p-3">
+                                <label class="form-label small fw-bold">Observaciones y/o Recomendaciones del Instrumento</label>
+                                <textarea
+                                    v-model="formInst.observaciones"
+                                    rows="3"
+                                    class="form-control form-control-sm"
+                                    :disabled="actaCerrada"
+                                    placeholder="Escriba las observaciones y recomendaciones oficiales..."
+                                ></textarea>
+                            </div>
+                            <div class="card-footer bg-light d-flex justify-content-between align-items-center p-3">
+                                <Link :href="`/evaluaciones/recorrido/${recorrido.id_proyecto}`" class="btn btn-outline-secondary rounded-pill px-4">
+                                    <i class="bi bi-arrow-left me-1"></i>Regresar al Recorrido
+                                </Link>
+                                <button v-if="!actaCerrada" type="submit" class="btn btn-danger rounded-pill px-5 fw-bold" :disabled="guardandoInst">
+                                    <span v-if="guardandoInst" class="spinner-border spinner-border-sm me-2"></span>
+                                    <i v-else class="bi bi-check2-circle me-1"></i>Guardar y Consolidar Instrumento
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Formulario Clásico de Evaluación (Fallback si no hay plantilla oficial) -->
+                <form v-else @submit.prevent="submitEvaluacion">
                     <!-- Datos del Evaluador -->
                     <div class="card shadow-sm border-0 mb-4 rounded-3">
                         <div class="card-header bg-white py-3 border-bottom">
@@ -360,12 +496,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
-import { Link, usePage, useForm } from "@inertiajs/vue3";
+import { ref, computed, watch } from "vue";
+import { Link, usePage, useForm, router } from "@inertiajs/vue3";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import InstrumentoEvaluacionForm from "@/Components/InstrumentoEvaluacionForm.vue";
 
 const props = defineProps({
     recorrido: Object,
@@ -375,6 +512,13 @@ const props = defineProps({
     evaluacionPrevia: Object,
     detallesPrevios: Object,
     profesores: Array,
+    plantillasOficiales: { type: Array, default: () => [] },
+    codigoActivo: { type: String, default: null },
+    esTranscripcion: { type: Boolean, default: false },
+    integrantes: { type: Array, default: () => [] },
+    evaluacionContinua: { type: Object, default: null },
+    instrumentosPrevios: { type: Object, default: () => ({}) },
+    actaCerrada: { type: Boolean, default: false },
 });
 
 const opcionesProfesoresEval = computed(() => [
@@ -485,6 +629,57 @@ const hayExceso = computed(() => {
 
 const submitEvaluacion = () => {
     form.post("/evaluaciones/guardar");
+};
+
+const actorNormalizado = computed(() =>
+    ["tutor", "docente_proyecto"].includes(props.rol_evaluador) ? "docente_proyecto" : props.rol_evaluador,
+);
+const codigoPlantillaSel = ref(props.codigoActivo || props.plantillasOficiales?.[0]?.codigo || "");
+const plantillaActiva = computed(
+    () => (props.plantillasOficiales || []).find((p) => p.codigo === codigoPlantillaSel.value) || props.plantillasOficiales?.[0] || null,
+);
+const registroPrevioInst = computed(() => props.instrumentosPrevios?.[codigoPlantillaSel.value] || null);
+const guardandoInst = ref(false);
+
+const userAuth = page.props.auth?.user;
+const formInst = ref({
+    id_proyecto: props.recorrido.id_proyecto,
+    id_equipo: props.recorrido.id_equipo,
+    id_recorrido: props.recorrido.id_recorrido,
+    trayecto: Number(props.recorrido.id_trayecto || 1),
+    actor: actorNormalizado.value,
+    codigo_instrumento: codigoPlantillaSel.value,
+    nombre_evaluador: registroPrevioInst.value?.einst_nombre_evaluador || (userAuth ? `${userAuth.usu_primer_nombre} ${userAuth.usu_primer_apellido}` : ""),
+    cedula_evaluador: registroPrevioInst.value?.einst_cedula_evaluador || userAuth?.usu_cedula || "",
+    cargo_institucion: registroPrevioInst.value?.einst_cargo_institucion || "",
+    es_transcripcion_fisica: props.esTranscripcion || Boolean(registroPrevioInst.value?.einst_es_transcripcion_fisica),
+    fecha_evaluacion: registroPrevioInst.value?.einst_fecha_evaluacion || new Date().toISOString().split("T")[0],
+    respuestas_grupales: {},
+    respuestas_individuales: {},
+    observaciones: registroPrevioInst.value?.einst_observaciones || "",
+});
+
+watch(codigoPlantillaSel, (nuevo) => {
+    formInst.value.codigo_instrumento = nuevo;
+    const prev = props.instrumentosPrevios?.[nuevo];
+    if (prev) {
+        formInst.value.observaciones = prev.einst_observaciones || "";
+    }
+});
+
+const onInstrumentoChange = (data) => {
+    formInst.value.codigo_instrumento = codigoPlantillaSel.value;
+    formInst.value.respuestas_grupales = data.respuestas_grupales || {};
+    formInst.value.respuestas_individuales = data.respuestas_individuales || {};
+};
+
+const submitInstrumentoOficial = () => {
+    guardandoInst.value = true;
+    router.post("/evaluaciones/guardar-instrumento", formInst.value, {
+        onFinish: () => {
+            guardandoInst.value = false;
+        },
+    });
 };
 
 const formatearNota = (val) => {

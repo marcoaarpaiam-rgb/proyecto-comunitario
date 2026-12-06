@@ -63,6 +63,13 @@
                     <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $page.props.flash.error }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
+                <div v-if="$page.props.errors && Object.keys($page.props.errors).length" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                    <div v-for="(err, k) in $page.props.errors" :key="k"><i class="bi bi-shield-exclamation me-1"></i>{{ err }}</div>
+                </div>
+                <div v-if="actaCerrada" class="alert alert-dark border-start border-4 border-danger shadow-sm mb-4">
+                    <i class="bi bi-shield-lock-fill text-danger me-2"></i>
+                    <strong>Modo Solo Lectura (Acta Final Cerrada):</strong> Este expediente está cerrado definitivamente. No se pueden modificar integrantes, comunidad, puntos de control ni calificaciones.
+                </div>
 
                 <!-- Breadcrumb -->
                 <nav aria-label="breadcrumb" class="mb-3">
@@ -599,6 +606,94 @@
                     </div>
                 </div>
 
+                <!-- Centro de Planillas Imprimibles Oficiales (En Blanco y Rellenas) -->
+                <div class="card border-0 shadow-sm mb-4 rounded-3">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h6 class="fw-bold m-0 text-dark">
+                            <i class="bi bi-printer-fill text-danger me-2"></i>Planillas Oficiales Imprimibles (PDF en Blanco y Rellenas)
+                        </h6>
+                        <small class="text-muted">Descarga física ante fallos de luz/internet o copia oficial rellena</small>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="row g-2">
+                            <div class="col-md-6 col-lg-4">
+                                <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2 small">
+                                    <span class="fw-semibold">Planilla Resumen PST</span>
+                                    <div class="btn-group btn-group-sm flex-shrink-0">
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?tipo=resumen&modo=blanco`" target="_blank" class="btn btn-outline-secondary">En Blanco</a>
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?tipo=resumen&modo=relleno`" target="_blank" class="btn btn-outline-danger">Rellena</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6 col-lg-4">
+                                <div class="p-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2 small">
+                                    <span class="fw-semibold">Control de Visitas</span>
+                                    <div class="btn-group btn-group-sm flex-shrink-0">
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?tipo=visitas&modo=blanco`" target="_blank" class="btn btn-outline-secondary">En Blanco</a>
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?tipo=visitas&modo=relleno`" target="_blank" class="btn btn-outline-danger">Rellena</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div v-for="pl in plantillasTrayecto" :key="pl.codigo" class="col-md-6 col-lg-4">
+                                <div class="p-2 border rounded bg-white d-flex justify-content-between align-items-center gap-2 small">
+                                    <span class="fw-semibold text-truncate" :title="pl.titulo">{{ pl.actor_label }}: {{ pl.titulo }}</span>
+                                    <div class="btn-group btn-group-sm flex-shrink-0">
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?actor=${pl.actor}&codigo=${pl.codigo}&modo=blanco`" target="_blank" class="btn btn-outline-secondary">Blanco</a>
+                                        <a :href="`/evaluaciones/planilla-pdf/${proyecto.id_equipo}?actor=${pl.actor}&codigo=${pl.codigo}&modo=relleno`" target="_blank" class="btn btn-outline-danger">Rellena</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Consolidación al 100% por Estudiante -->
+                <div v-if="consolidado100?.estudiantes?.length" class="card border-0 shadow-sm mb-4 rounded-3">
+                    <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="fw-bold m-0 text-white">
+                            <i class="bi bi-calculator-fill text-warning me-2"></i>Consolidación al 100% por Estudiante (Cierre de Trayecto)
+                        </h5>
+                        <span class="badge bg-warning text-dark">Docente 40% + Jurado 30% + Comunidad 20% + Autoevaluación 10%</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-sm align-middle mb-0 small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="ps-3">Estudiante</th>
+                                        <th class="text-center">Docente (40%)</th>
+                                        <th class="text-center">Jurado (30%)</th>
+                                        <th class="text-center">Comunidad (20%)</th>
+                                        <th class="text-center">Autoeval. (10%)</th>
+                                        <th class="text-center">Definitiva / 20</th>
+                                        <th class="pe-3 text-center">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="est in consolidado100.estudiantes" :key="'c100-' + est.usu_id">
+                                        <td class="ps-3">
+                                            <strong>{{ est.nombre_completo }}</strong>
+                                            <div class="text-muted font-monospace" style="font-size: 0.72rem;">V-{{ est.cedula }} · Asist: {{ est.asistencia_pct }}%</div>
+                                        </td>
+                                        <td class="text-center">{{ est.nota_docente !== null ? formatearNota(est.nota_docente) : 'Pend.' }}</td>
+                                        <td class="text-center">{{ est.nota_jurado !== null ? formatearNota(est.nota_jurado) : 'Pend.' }}</td>
+                                        <td class="text-center">{{ est.nota_comunidad !== null ? formatearNota(est.nota_comunidad) : 'Pend.' }}</td>
+                                        <td class="text-center">{{ est.nota_estudiante !== null ? formatearNota(est.nota_estudiante) : 'Pend.' }}</td>
+                                        <td class="text-center fw-bold fs-6" :class="est.definitiva_100 >= 16 ? 'text-success' : 'text-danger'">
+                                            {{ formatearNota(est.definitiva_100) }}
+                                        </td>
+                                        <td class="pe-3 text-center">
+                                            <span v-if="!est.completo" class="badge bg-secondary">Incompleto</span>
+                                            <span v-else-if="est.aprobado" class="badge bg-success">APROBADO</span>
+                                            <span v-else class="badge bg-danger">NO APROBADO</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Expediente Individual por Estudiante (Reglamento PNF) -->
                 <div v-if="metricasIndividuales && metricasIndividuales.length" class="card border-0 shadow-sm mb-4 rounded-3 border-dark">
                     <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -772,19 +867,72 @@
                             </div>
                         </template>
 
-                        <div v-else class="text-center py-4 text-muted">
-                            <i class="bi bi-info-circle fs-1 text-danger d-block mb-3"></i>
-                            <h6 class="fw-bold text-dark">El Acta Definitiva se generará automáticamente</h6>
-                            <p class="small mx-auto mb-3" style="max-width: 600px;">
-                                Para realizar el cierre institucional del trayecto, el <strong>Semestre 1 (40%)</strong> y el <strong>Semestre 2 (60%)</strong> deben completar todas sus evaluaciones oficiales.
-                            </p>
-                            <div class="d-inline-flex gap-2">
-                                <a
-                                    :href="`/excel/vinculacion/${proyecto.id_proyecto}`"
-                                    class="btn btn-sm btn-outline-success rounded-pill"
-                                >
-                                    <i class="bi bi-file-earmark-excel me-1"></i> Descargar Planilla de Vinculación Preliminar
-                                </a>
+                        <div v-else class="py-2">
+                            <div class="alert mb-3" :class="actoresStatus?.todos_completos ? 'alert-success' : 'alert-warning'">
+                                <h6 class="fw-bold mb-1">
+                                    <i class="bi" :class="actoresStatus?.todos_completos ? 'bi-check-circle-fill me-1' : 'bi-lock-fill me-1'"></i>
+                                    {{ actoresStatus?.todos_completos ? 'Todos los actores requeridos están evaluados. Ya puedes cerrar el Acta Final.' : 'Cierre de Acta Final Bloqueado: Faltan calificaciones de actores requeridos' }}
+                                </h6>
+                                <p class="small mb-0">
+                                    Para generar el Acta Oficial (Pág. 18), deben existir las calificaciones de los 4 actores. Si ocurrió un fallo de luz o internet, transcribe la planilla física desde aquí.
+                                </p>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                                <div v-for="(act, key) in (actoresStatus?.actores || {})" :key="key" class="col-md-6">
+                                    <div class="p-2 border rounded d-flex justify-content-between align-items-center gap-2 small bg-light">
+                                        <div>
+                                            <span class="badge me-1" :class="act.completo ? 'bg-success' : 'bg-secondary'">{{ act.completo ? '✓ Listo' : 'Pendiente' }}</span>
+                                            <strong>{{ act.nombre }}</strong> ({{ act.peso }}%)
+                                        </div>
+                                        <div v-if="!esCoordinador && semRecorridoS2 && !actaCerrada" class="btn-group btn-group-sm">
+                                            <Link :href="`/evaluaciones/evaluar/${semRecorridoS2.id_recorrido}/${act.rol}`" class="btn btn-outline-danger">Evaluar</Link>
+                                            <Link :href="`/evaluaciones/evaluar/${semRecorridoS2.id_recorrido}/${act.rol}?transcripcion=1`" class="btn btn-outline-primary">Transcribir Física</Link>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="!esCoordinador && !actaCerrada" class="card border bg-light p-3">
+                                <h6 class="fw-bold mb-2">Datos del Acta Oficial de Socialización (Pág. 18)</h6>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Ciudad</label>
+                                        <input v-model="formActa.ciudad_acta" type="text" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Hora</label>
+                                        <input v-model="formActa.hora_acta" type="text" class="form-control form-control-sm" placeholder="Ej: 10:30 AM" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">Rep. Institucional (Jurado)</label>
+                                        <input v-model="formActa.jurado_institucional_nombre" type="text" class="form-control form-control-sm" placeholder="Nombre y Apellido" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">C.I. Jurado</label>
+                                        <input v-model="formActa.jurado_institucional_cedula" type="text" class="form-control form-control-sm" placeholder="V-..." />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold">Rep. Comunidad</label>
+                                        <input v-model="formActa.vocero_comunidad_nombre" type="text" class="form-control form-control-sm" placeholder="Nombre y Apellido" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold">C.I. Comunidad</label>
+                                        <input v-model="formActa.vocero_comunidad_cedula" type="text" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-5 d-flex align-items-end">
+                                        <button
+                                            type="button"
+                                            class="btn btn-danger w-100 fw-bold"
+                                            :disabled="!actoresStatus?.todos_completos || cerrandoActa"
+                                            @click="cerrarActaFinal"
+                                        >
+                                            <span v-if="cerrandoActa" class="spinner-border spinner-border-sm me-1"></span>
+                                            <i v-else class="bi bi-patch-check-fill me-1"></i>
+                                            Cerrar Socialización Final y Generar Acta Oficial
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -810,6 +958,11 @@ const props = defineProps({
     socializacionFinal: Object,
     tieneFechaSocializacion: Boolean,
     metricasIndividuales: Array,
+    plantillasTrayecto: { type: Array, default: () => [] },
+    instrumentosGuardados: { type: Array, default: () => [] },
+    consolidado100: { type: Object, default: null },
+    actoresStatus: { type: Object, default: null },
+    actaCerrada: { type: Boolean, default: false },
 });
 
 const page = usePage();
@@ -899,6 +1052,28 @@ const enviarRepositorio = () => {
     if (confirm("¿Archivar y enviar este proyecto al Repositorio Institucional?")) {
         router.post(`/evaluaciones/repositorio/${props.proyecto.id_equipo}`);
     }
+};
+
+const semRecorridoS2 = computed(() =>
+    (props.semestres || []).find((s) => s.semestre === "Semestre 2") || (props.semestres || [])[0] || null,
+);
+
+const cerrandoActa = ref(false);
+const formActa = ref({
+    ciudad_acta: "Acarigua",
+    hora_acta: "",
+    jurado_institucional_nombre: "",
+    jurado_institucional_cedula: "",
+    vocero_comunidad_nombre: props.proyecto?.responsable_comunitario || "",
+    vocero_comunidad_cedula: "",
+});
+
+const cerrarActaFinal = () => {
+    if (!confirm("¿Confirmas cerrar la Socialización Final y generar el Acta Oficial? El proyecto quedará en modo SOLO LECTURA.")) return;
+    cerrandoActa.value = true;
+    router.post(`/evaluaciones/cerrar-acta/${props.proyecto.id_proyecto}`, formActa.value, {
+        onFinish: () => { cerrandoActa.value = false; },
+    });
 };
 
 const copiarPin = () => {
