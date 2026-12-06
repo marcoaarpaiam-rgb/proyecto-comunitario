@@ -315,12 +315,11 @@
                                                     <i class="bi bi-arrow-left-right"></i> Trasladar
                                                 </button>
                                                 <button
-                                                    v-if="!integ.ein_es_lider"
                                                     class="btn btn-outline-danger btn-sm py-0 px-2"
-                                                    title="Registrar baja justificada"
+                                                    title="Retirar / desvincular integrante"
                                                     @click="abrirBaja(eq, integ)"
                                                 >
-                                                    <i class="bi bi-person-dash"></i> Baja
+                                                    <i class="bi bi-person-dash"></i> Retirar
                                                 </button>
                                             </div>
                                         </td>
@@ -540,13 +539,13 @@
             </div>
         </div>
 
-        <!-- Modal Baja Justificada -->
+        <!-- Modal Retiro / Desvinculación -->
         <div class="modal fade" id="mBajaIntegrante" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow-lg">
                     <div class="mh" style="background: #1a1d23; color: #fff; border-bottom: 2px solid #dc3545; padding: 1rem 1.3rem; display: flex; justify-content: space-between; align-items: center;">
                         <h5 class="mb-0 fw-bold">
-                            <i class="bi bi-person-dash text-danger me-2"></i>Desvinculación / Baja Justificada
+                            <i class="bi bi-person-dash text-danger me-2"></i>Desvinculación / Retiro Justificado
                         </h5>
                         <button type="button" class="btn btn-sm text-white p-0 fs-5" data-bs-dismiss="modal">
                             <i class="bi bi-x"></i>
@@ -558,19 +557,44 @@
                                 <ul class="mb-0 ps-3"><li v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</li></ul>
                             </div>
                             <p class="small mb-2">
-                                Estás registrando la baja de
+                                Estás registrando el retiro de
                                 <strong>{{ bajaTarget.integ?.usuario?.usu_primer_nombre }} {{ bajaTarget.integ?.usuario?.usu_primer_apellido }}</strong>
                                 del equipo <strong>{{ bajaTarget.equipo?.equ_codigo }}</strong>.
                             </p>
                             <div
-                                v-if="bajaTarget.equipo && integrantesActivos(bajaTarget.equipo).length <= 3"
+                                v-if="bajaTarget.integ?.ein_es_lider && otrosIntegrantesBaja.length > 0"
+                                class="p-3 mb-3 rounded border bg-warning-subtle"
+                            >
+                                <label class="form-label small fw-bold text-dark mb-1">
+                                    <i class="bi bi-star-fill text-warning me-1"></i>
+                                    Este integrante es el Líder actual. Designa al nuevo Líder del equipo: <span class="text-danger">*</span>
+                                </label>
+                                <select v-model="bajaTarget.nuevo_lider_id" class="form-select form-select-sm" required>
+                                    <option value="">Seleccionar nuevo líder...</option>
+                                    <option v-for="op in otrosIntegrantesBaja" :key="op.ein_id" :value="op.ein_id">
+                                        {{ op.usuario?.usu_primer_nombre }} {{ op.usuario?.usu_primer_apellido }} (C.I. {{ op.usuario?.usu_cedula }})
+                                    </option>
+                                </select>
+                                <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">
+                                    Se guardará un snapshot histórico del equipo y se actualizará automáticamente la Carta de Presentación.
+                                </small>
+                            </div>
+                            <div
+                                v-if="bajaTarget.equipo && integrantesActivos(bajaTarget.equipo).length <= 1"
+                                class="alert alert-danger py-2 small"
+                            >
+                                <i class="bi bi-exclamation-octagon-fill me-1"></i>
+                                Al retirar al último integrante activo (0 integrantes), el equipo y su proyecto pasarán automáticamente a estado cerrado/inactivo.
+                            </div>
+                            <div
+                                v-else-if="bajaTarget.equipo && integrantesActivos(bajaTarget.equipo).length <= 3"
                                 class="alert alert-warning py-2 small"
                             >
                                 <i class="bi bi-shield-exclamation me-1"></i>
-                                Al registrar esta baja el equipo quedará con menos de 3 integrantes. El sistema activará automáticamente la bandera de excepción docente (<code>equ_justificacion_cupo</code>) sin bloquear la continuidad.
+                                Al registrar este retiro el equipo quedará con menos de 3 integrantes. El sistema activará automáticamente la excepción docente de cupo sin bloquear la continuidad.
                             </div>
                             <label class="form-label small fw-semibold">
-                                Motivo del retiro / abandono <span class="text-danger">*</span>
+                                Motivo del retiro / desvinculación <span class="text-danger">*</span>
                             </label>
                             <textarea
                                 v-model="bajaTarget.motivo_baja"
@@ -584,7 +608,7 @@
                         <div class="modal-footer border-0">
                             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
                             <button type="submit" class="btn btn-danger btn-sm fw-bold" :disabled="cargandoAccion">
-                                Confirmar Baja Justificada
+                                Confirmar Retiro
                             </button>
                         </div>
                     </form>
@@ -857,9 +881,15 @@ const abrirTraslado = (eq, integ) => {
     modalTrasladoRef.value?.abrir(eq, integ);
 };
 
-const bajaTarget = ref({ equipo: null, integ: null, motivo_baja: "" });
+const bajaTarget = ref({ equipo: null, integ: null, motivo_baja: "", nuevo_lider_id: "" });
+const otrosIntegrantesBaja = computed(() => {
+    if (!bajaTarget.value.equipo || !bajaTarget.value.integ) return [];
+    return integrantesActivos(bajaTarget.value.equipo).filter(
+        (i) => i.ein_id !== bajaTarget.value.integ.ein_id
+    );
+});
 const abrirBaja = (eq, integ) => {
-    bajaTarget.value = { equipo: eq, integ, motivo_baja: "" };
+    bajaTarget.value = { equipo: eq, integ, motivo_baja: "", nuevo_lider_id: "" };
     abrirModal("mBajaIntegrante");
 };
 const confirmarBaja = () => {
@@ -867,7 +897,10 @@ const confirmarBaja = () => {
     router.delete(
         `/profesor/equipos/${bajaTarget.value.equipo.equ_id}/integrantes/${bajaTarget.value.integ.ein_id}`,
         {
-            data: { motivo_baja: bajaTarget.value.motivo_baja },
+            data: {
+                motivo_baja: bajaTarget.value.motivo_baja,
+                nuevo_lider_id: bajaTarget.value.nuevo_lider_id || null,
+            },
             preserveScroll: true,
             onSuccess: () => {
                 cargandoAccion.value = false;

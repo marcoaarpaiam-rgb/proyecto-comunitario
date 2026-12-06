@@ -62,6 +62,110 @@ class EquipoController extends Controller
             ->update(['uro_status' => false, 'uro_fecha_fin' => now()->toDateString()]);
     }
 
+    private function cerrarEquipoPorFaltaIntegrantes(Equipo $equipo, string $motivo): void
+    {
+        $equipo->update([
+            'equ_status'         => false,
+            'equ_id_usu_updated' => auth()->id(),
+        ]);
+
+        $proyecto = $equipo->proyectoComunidad;
+        if ($proyecto) {
+            $proyecto->update([
+                'pco_estado_postulacion' => 'cancelado',
+                'pco_id_usu_updated'     => auth()->id(),
+            ]);
+
+            $estadoCierreId = \App\Models\EstadoProyecto::whereRaw("LOWER(epr_nombre) LIKE '%no presentado%'")
+                ->orWhereRaw("LOWER(epr_nombre) LIKE '%cancelado%'")
+                ->value('epr_id') ?? 3;
+
+            \App\Models\ResultadoProyecto::updateOrCreate(
+                ['rpr_id_pco' => $proyecto->pco_id],
+                [
+                    'rpr_id_equ'         => $equipo->equ_id,
+                    'rpr_id_tra'         => $equipo->equ_id_tra,
+                    'rpr_id_epr'         => $estadoCierreId,
+                    'rpr_observaciones'  => "Equipo cerrado automáticamente por quedar sin integrantes activos. {$motivo}",
+                    'rpr_fecha_registro' => now()->toDateString(),
+                    'rpr_status'         => true,
+                    'rpr_id_usu_created' => auth()->id(),
+                ]
+            );
+        }
+
+        HistorialEquipo::create([
+            'heq_id_equ'         => $equipo->equ_id,
+            'heq_id_tee'         => $this->eventoId('Cierre por Sin Integrantes'),
+            'heq_motivo'         => "Equipo cerrado/inactivo automáticamente (0 integrantes activos). {$motivo}",
+            'heq_fecha_evento'   => now()->toDateString(),
+            'heq_id_usu_created' => auth()->id(),
+        ]);
+    }
+
+    private function crearSnapshotCambioLider(Equipo $equipo, ?Usuario $saliente, Usuario $entrante, string $motivo): array
+    {
+        $puntosTotal = \App\Models\PuntoControl::where('puc_id_equ', $equipo->equ_id)
+            ->where('puc_status', true)
+            ->count();
+        $puntosAprobados = \App\Models\PuntoControl::where('puc_id_equ', $equipo->equ_id)
+            ->where('puc_status', true)
+            ->whereHas('seguimientos', fn($q) => $q->where('seq_cumplido', true))
+            ->count();
+
+        $diag = app(\App\Services\DiagnosticoProyectoService::class)->diagnosticarEquipo($equipo->equ_id);
+        $porcentajeAvance = $diag['porcentaje_avance'] ?? ($puntosTotal > 0 ? round(($puntosAprobados / $puntosTotal) * 100, 1) : 0);
+
+        $pco = $equipo->proyectoComunidad;
+        $estadoVinculacion = !$pco ? 'sin_postular' : ($pco->pco_comunidad_aprobada ? 'aprobada' : ($pco->pco_estado_postulacion ?? 'pendiente'));
+
+        $carta = $pco ? \App\Models\CartaPresentacion::where('cpr_id_pco', $pco->pco_id)->first() : null;
+        $estadoCarta = !$carta ? 'sin_solicitar' : ($carta->cpr_fecha_aprobacion ? 'aprobada' : 'pendiente');
+
+        return [
+            'lider_saliente'           => $saliente ? trim("{$saliente->usu_primer_nombre} {$saliente->usu_primer_apellido} (C.I. {$saliente->usu_cedula})") : 'N/A',
+            'lider_entrante'           => trim("{$entrante->usu_primer_nombre} {$entrante->usu_primer_apellido} (C.I. {$entrante->usu_cedula})"),
+            'fecha'                    => now()->format('Y-m-d H:i:s'),
+            'motivo'                   => $motivo,
+            'puntos_control_aprobados' => "{$puntosAprobados}/{$puntosTotal}",
+            'porcentaje_avance'        => $porcentajeAvance,
+            'estado_vinculacion'       => $estadoVinculacion,
+            'estado_carta'             => $estadoCarta,
+        ];
+    }
+
+    private function sincronizarCartaPresentacion(Equipo $equipo): void
+    {
+        $pco = $equipo->proyectoComunidad;
+        if (!$pco) return;
+
+        $carta = \App\Models\CartaPresentacion::where('cpr_id_pco', $pco->pco_id)->first();
+        if (!$carta) return;
+
+        $carta->update([
+            'cpr_updated_at'     => now(),
+            'cpr_id_usu_updated' => auth()->id(),
+        ]);
+
+        $liderId = EquipoIntegrante::where('ein_id_equ', $equipo->equ_id)
+            ->where('ein_es_lider', true)
+            ->where('ein_status', true)
+            ->value('ein_id_usu');
+
+        if ($liderId) {
+            Notificacion::create([
+                'not_id_usu'           => $liderId,
+                'not_id_tno'           => TipoNotificacion::first()?->tno_id ?? 1,
+                'not_id_equ'           => $equipo->equ_id,
+                'not_mensaje'          => "La Carta de Presentación de tu equipo ({$equipo->equ_codigo}) fue actualizada automáticamente con los integrantes vigentes. Ya puedes volver a descargarla.",
+                'not_leida'            => false,
+                'not_fecha_generacion' => now(),
+                'not_status'           => true,
+                'not_id_usu_created'   => auth()->id(),
+            ]);
+        }
+    }
+
     public function index()
     {
         $user       = auth()->user();
@@ -325,13 +429,17 @@ class EquipoController extends Controller
             return back()->withErrors(['equ_numero_grupo' => "Ya existe un equipo activo con el código {$codigo}."]);
         }
 
-        $ocupado = EquipoIntegrante::whereIn('ein_id_usu', $integrantes->pluck('usu_id'))
-            ->where('ein_status', true)
+        $cedulasIntegrantes = $integrantes->pluck('usu_cedula')->filter()->values();
+        $ocupado = EquipoIntegrante::where('ein_status', true)
             ->whereHas('equipo', fn($q) => $q->where('equ_status', true))
+            ->where(function ($q) use ($integrantes, $cedulasIntegrantes) {
+                $q->whereIn('ein_id_usu', $integrantes->pluck('usu_id'))
+                  ->orWhereHas('usuario', fn($u) => $u->whereIn('usu_cedula', $cedulasIntegrantes));
+            })
             ->with('usuario')->first();
         if ($ocupado) {
             $n = $ocupado->usuario->usu_primer_nombre . ' ' . $ocupado->usuario->usu_primer_apellido;
-            return back()->withErrors(['integrantes' => "El estudiante {$n} ya pertenece a otro equipo activo."]);
+            return back()->withErrors(['integrantes' => "El estudiante {$n} (C.I. {$ocupado->usuario->usu_cedula}) ya pertenece a otro equipo activo en este lapso académico."]);
         }
 
         // Candado de Prelación: ningún estudiante puede inscribirse en trayecto superior si su trayecto anterior no está aprobado con >= 16.00
@@ -839,7 +947,7 @@ class EquipoController extends Controller
             HistorialEquipo::create([
                 'heq_id_equ'         => $equipo->equ_id,
                 'heq_id_tee'         => $this->eventoId('Comunidad Aprobada'),
-                'heq_motivo'         => 'Docente aprobó vinculación comunitaria en "' . ($proyecto->comunidad?->com_nombre ?? '—') . '". Entregables y Carta de Presentación desbloqueados.',
+                'heq_motivo'         => 'Docente aprobó vinculación comunitaria en "' . ($proyecto->comunidad?->com_nombre ?? '—') . '". Habilitada la solicitud de Carta de Presentación.',
                 'heq_fecha_evento'   => now()->toDateString(),
                 'heq_id_usu_created' => auth()->id(),
             ]);
@@ -854,14 +962,14 @@ class EquipoController extends Controller
                     'not_id_usu'           => $liderId,
                     'not_id_tno'           => TipoNotificacion::first()?->tno_id ?? 1,
                     'not_id_equ'           => $equipo->equ_id,
-                    'not_mensaje'          => "¡Vinculación comunitaria aprobada! Ya puedes solicitar la Carta de Presentación y cargar entregables para {$equipo->equ_codigo}.",
+                    'not_mensaje'          => "¡Vinculación comunitaria aprobada para {$equipo->equ_codigo}! Siguiente paso: ya puedes solicitar la Carta de Presentación.",
                     'not_leida'            => false,
                     'not_fecha_generacion' => now(),
                 ]);
             }
         });
 
-        return back()->with('success', 'Postulación comunitaria aprobada. Se habilitaron los entregables y la Carta de Presentación para el equipo.');
+        return back()->with('success', 'Postulación comunitaria aprobada. El equipo ya puede solicitar su Carta de Presentación.');
     }
 
     public function rechazarComunidad(Request $request, $id)
@@ -923,9 +1031,10 @@ class EquipoController extends Controller
         $this->autorizarEquipoId($equipoId);
 
         $request->validate([
-            'motivo_baja' => 'required|string|min:5|max:500',
+            'motivo_baja'    => 'required|string|min:5|max:500',
+            'nuevo_lider_id' => 'nullable|integer',
         ], [
-            'motivo_baja.required' => 'El motivo de retiro o baja justificada es obligatorio.',
+            'motivo_baja.required' => 'El motivo de retiro o desvinculación justificada es obligatorio.',
             'motivo_baja.min'      => 'El motivo debe tener al menos 5 caracteres.',
         ]);
 
@@ -935,39 +1044,87 @@ class EquipoController extends Controller
             ->with('usuario')
             ->firstOrFail();
 
-        if ($integrante->ein_es_lider) {
-            return back()->withErrors(['integrante' => 'No puedes desvincular al líder directamente. Primero asigna un nuevo líder.']);
+        $otrosActivos = EquipoIntegrante::where('ein_id_equ', $equipoId)
+            ->where('ein_status', true)
+            ->where('ein_id', '!=', $integrante->ein_id)
+            ->get();
+
+        $nuevoLider = null;
+        if ($integrante->ein_es_lider && $otrosActivos->isNotEmpty()) {
+            if (!$request->filled('nuevo_lider_id')) {
+                return back()->withErrors([
+                    'nuevo_lider_id' => 'El integrante seleccionado es el Líder actual. Debes designar un nuevo Líder en el mismo paso antes de retirarlo.',
+                ]);
+            }
+            $nuevoLider = $otrosActivos->firstWhere('ein_id', (int) $request->nuevo_lider_id);
+            if (!$nuevoLider) {
+                return back()->withErrors([
+                    'nuevo_lider_id' => 'El nuevo líder seleccionado no pertenece activamente al equipo.',
+                ]);
+            }
         }
 
         $nombre = trim(($integrante->usuario?->usu_primer_nombre ?? '') . ' ' . ($integrante->usuario?->usu_primer_apellido ?? ''));
-        $motivoBaja = trim($request->motivo_baja);
+        $motivoRetiro = trim($request->motivo_baja);
 
-        DB::transaction(function () use ($equipoId, $integrante, $nombre, $motivoBaja) {
+        DB::transaction(function () use ($equipoId, $integrante, $nombre, $motivoRetiro, $nuevoLider) {
+            $equipo = Equipo::with('proyectoComunidad')->findOrFail($equipoId);
+
+            if ($integrante->ein_es_lider && $nuevoLider) {
+                $nuevoLiderUsuario = Usuario::findOrFail($nuevoLider->ein_id_usu);
+                $nuevoLider->update(['ein_es_lider' => true, 'ein_id_usu_updated' => auth()->id()]);
+                $this->otorgarAccesoLider($nuevoLiderUsuario);
+                $this->revocarAccesoLider($integrante->ein_id_usu);
+
+                $snapshot = $this->crearSnapshotCambioLider(
+                    $equipo,
+                    $integrante->usuario,
+                    $nuevoLiderUsuario,
+                    "Retiro del líder anterior: {$motivoRetiro}"
+                );
+
+                HistorialEquipo::create([
+                    'heq_id_equ'         => $equipoId,
+                    'heq_id_tee'         => $this->eventoId('Líder Cambiado'),
+                    'heq_motivo'         => "Nuevo líder designado por retiro de {$nombre}: {$nuevoLiderUsuario->usu_primer_nombre} {$nuevoLiderUsuario->usu_primer_apellido}.",
+                    'heq_snapshot'       => $snapshot,
+                    'heq_fecha_evento'   => now()->toDateString(),
+                    'heq_id_usu_created' => auth()->id(),
+                ]);
+            } elseif ($integrante->ein_es_lider) {
+                $this->revocarAccesoLider($integrante->ein_id_usu);
+            }
+
             $integrante->update([
                 'ein_status'         => false,
+                'ein_es_lider'       => false,
                 'ein_fecha_salida'   => now()->toDateString(),
-                'ein_motivo_baja'    => $motivoBaja,
+                'ein_motivo_baja'    => $motivoRetiro,
                 'ein_id_usu_updated' => auth()->id(),
             ]);
 
-            $equipo = Equipo::findOrFail($equipoId);
             $restantes = EquipoIntegrante::where('ein_id_equ', $equipoId)
                 ->where('ein_status', true)
                 ->count();
+
+            if ($restantes === 0) {
+                $this->cerrarEquipoPorFaltaIntegrantes($equipo, "Último integrante retirado ({$nombre}): {$motivoRetiro}");
+                return;
+            }
 
             // Si queda por debajo del mínimo reglamentario (3), activar bandera de excepción sin bloquear
             if ($restantes < 3) {
                 $equipo->update([
                     'equ_justificacion_cupo'        => true,
-                    'equ_justificacion_cupo_motivo' => "Excepción docente por baja justificada de {$nombre}: {$motivoBaja}",
+                    'equ_justificacion_cupo_motivo' => "Excepción docente por retiro justificado de {$nombre}: {$motivoRetiro}",
                     'equ_id_usu_updated'            => auth()->id(),
                 ]);
             }
 
             HistorialEquipo::create([
                 'heq_id_equ'         => $equipoId,
-                'heq_id_tee'         => $this->eventoId('Baja Justificada'),
-                'heq_motivo'         => "Baja justificada de {$nombre}. Motivo: {$motivoBaja}" . ($restantes < 3 ? " (Activada excepción de cupo: {$restantes} integrante(s) activo(s))." : ''),
+                'heq_id_tee'         => $this->eventoId('Integrante Retirado'),
+                'heq_motivo'         => "Integrante retirado/desvinculado: {$nombre}. Motivo: {$motivoRetiro}" . ($restantes < 3 ? " (Activada excepción de cupo: {$restantes} integrante(s) activo(s))." : ''),
                 'heq_fecha_evento'   => now()->toDateString(),
                 'heq_id_usu_created' => auth()->id(),
             ]);
@@ -982,13 +1139,15 @@ class EquipoController extends Controller
                     'not_id_usu'           => $lider->ein_id_usu,
                     'not_id_tno'           => TipoNotificacion::first()?->tno_id ?? 1,
                     'not_id_equ'           => $equipoId,
-                    'not_mensaje'          => "El integrante {$nombre} fue desvinculado de tu equipo ({$equipo->equ_codigo}). Motivo: {$motivoBaja}",
+                    'not_mensaje'          => "El integrante {$nombre} fue retirado/desvinculado de tu equipo ({$equipo->equ_codigo}). Motivo: {$motivoRetiro}",
                     'not_leida'            => false,
                     'not_fecha_generacion' => now(),
                     'not_status'           => true,
                     'not_id_usu_created'   => auth()->id(),
                 ]);
             }
+
+            $this->sincronizarCartaPresentacion($equipo);
         });
 
         return back()->with('success', 'Desvinculación registrada correctamente.');
@@ -1079,10 +1238,18 @@ class EquipoController extends Controller
                 $this->otorgarAccesoLider($nuevoLiderUsuario);
                 $this->revocarAccesoLider($integrante->ein_id_usu);
 
+                $snapshot = $this->crearSnapshotCambioLider(
+                    $equipoOrigen,
+                    $integrante->usuario,
+                    $nuevoLiderUsuario,
+                    "Traslado del líder anterior hacia {$equipoDestino->equ_codigo}"
+                );
+
                 HistorialEquipo::create([
                     'heq_id_equ'         => $equipoOrigen->equ_id,
                     'heq_id_tee'         => $this->eventoId('Líder Cambiado'),
                     'heq_motivo'         => 'Nuevo líder designado por traslado del anterior: ' . $nuevoLiderUsuario->usu_primer_nombre . ' ' . $nuevoLiderUsuario->usu_primer_apellido,
+                    'heq_snapshot'       => $snapshot,
                     'heq_fecha_evento'   => now()->toDateString(),
                     'heq_id_usu_created' => auth()->id(),
                 ]);
@@ -1160,6 +1327,17 @@ class EquipoController extends Controller
                     'not_id_usu_created'   => auth()->id(),
                 ]);
             }
+
+            $restantesOrigen = EquipoIntegrante::where('ein_id_equ', $equipoOrigen->equ_id)
+                ->where('ein_status', true)
+                ->count();
+
+            if ($restantesOrigen === 0) {
+                $this->cerrarEquipoPorFaltaIntegrantes($equipoOrigen, "Traslado del último integrante ({$nombre}) hacia {$equipoDestino->equ_codigo}.");
+            } else {
+                $this->sincronizarCartaPresentacion($equipoOrigen);
+            }
+            $this->sincronizarCartaPresentacion($equipoDestino);
         });
 
         return back()->with('success', "Integrante trasladado correctamente al equipo {$equipoDestino->equ_codigo}.");
@@ -1534,13 +1712,24 @@ class EquipoController extends Controller
             $usuario = Usuario::findOrFail($nuevo->ein_id_usu);
             $this->otorgarAccesoLider($usuario);
 
+            $salienteUsuario = $actual ? Usuario::find($actual->ein_id_usu) : null;
+            $snapshot = $this->crearSnapshotCambioLider(
+                $equipo,
+                $salienteUsuario,
+                $usuario,
+                'Reasignación directa de liderazgo por el Docente de Proyecto'
+            );
+
             HistorialEquipo::create([
                 'heq_id_equ'         => $equipo->equ_id,
                 'heq_id_tee'         => $this->eventoId('Líder Cambiado'),
                 'heq_motivo'         => 'Nuevo líder: ' . $usuario->usu_primer_nombre . ' ' . $usuario->usu_primer_apellido,
+                'heq_snapshot'       => $snapshot,
                 'heq_fecha_evento'   => now()->toDateString(),
                 'heq_id_usu_created' => auth()->id(),
             ]);
+
+            $this->sincronizarCartaPresentacion($equipo);
         });
 
         return back()->with('success', 'Líder cambiado. El nuevo líder entra con su cédula.');

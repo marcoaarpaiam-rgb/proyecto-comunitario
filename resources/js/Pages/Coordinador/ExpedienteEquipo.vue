@@ -1218,6 +1218,17 @@
                                             {{ evt.heq_motivo }}
                                         </div>
                                         <div
+                                            v-if="evt.heq_snapshot"
+                                            class="mt-2 p-2 rounded border bg-light small"
+                                            style="font-size: 0.76rem;"
+                                        >
+                                            <div class="fw-bold text-danger mb-1">
+                                                <i class="bi bi-camera-fill me-1"></i>Snapshot Histórico de Cambio de Líder
+                                            </div>
+                                            <div><strong>Líder saliente:</strong> {{ evt.heq_snapshot.lider_saliente }} · <strong>Líder entrante:</strong> {{ evt.heq_snapshot.lider_entrante }}</div>
+                                            <div><strong>Puntos aprobados:</strong> {{ evt.heq_snapshot.puntos_control_aprobados }} · <strong>Avance:</strong> {{ evt.heq_snapshot.porcentaje_avance }}% · <strong>Vinculación:</strong> {{ evt.heq_snapshot.estado_vinculacion }} · <strong>Carta:</strong> {{ evt.heq_snapshot.estado_carta }}</div>
+                                        </div>
+                                        <div
                                             style="
                                                 font-size: 0.75rem;
                                                 color: var(--text-muted);
