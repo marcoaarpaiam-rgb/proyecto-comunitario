@@ -144,10 +144,21 @@
         <!-- ── CONTENIDO PRINCIPAL ── -->
         <main v-else class="container py-4 flex-grow-1">
             <!-- Alertas Flash -->
-            <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show p-3 rounded-4 shadow-sm mb-4 border-2 border-success" role="alert">
-                <i class="bi bi-check-circle-fill me-2 fs-5"></i>
-                <span class="fw-bold">{{ $page.props.flash.success }}</span>
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show p-3 rounded-4 shadow-sm mb-4 border-2 border-success d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
+                <div>
+                    <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+                    <span class="fw-bold">{{ $page.props.flash.success }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a
+                        :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=relleno`"
+                        target="_blank"
+                        class="btn btn-sm btn-success fw-bold rounded-pill px-3"
+                    >
+                        <i class="bi bi-file-earmark-check-fill me-1"></i>Descargar PDF Relleno
+                    </a>
+                    <button type="button" class="btn-close position-static" data-bs-dismiss="alert"></button>
+                </div>
             </div>
             <div v-if="$page.props.flash?.error" class="alert alert-danger alert-dismissible fade show p-3 rounded-4 shadow-sm mb-4 border-2 border-danger" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
@@ -622,7 +633,7 @@
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <a
                                             v-if="equipo?.equ_id"
-                                            :href="`/evaluaciones/planilla-pdf/${equipo.equ_id}?actor=${formCalif.rol_evaluador}&modo=blanco`"
+                                            :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=blanco`"
                                             target="_blank"
                                             class="btn btn-outline-light btn-sm rounded-pill px-3"
                                         >
@@ -630,7 +641,7 @@
                                         </a>
                                         <a
                                             v-if="equipo?.equ_id"
-                                            :href="`/evaluaciones/planilla-pdf/${equipo.equ_id}?actor=${formCalif.rol_evaluador}&modo=relleno`"
+                                            :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=relleno`"
                                             target="_blank"
                                             class="btn btn-outline-warning btn-sm rounded-pill px-3"
                                         >
@@ -698,6 +709,7 @@
                                         </span>
                                     </h5>
                                     <InstrumentoEvaluacionForm
+                                        :key="formCalif.rol_evaluador + '-' + (previoInstrumentoRol?.updated_at || 'new')"
                                         :plantilla="plantillaActivaRol"
                                         :integrantes="integrantes_detalles"
                                         :respuestas-grupales-iniciales="previoInstrumentoRol?.einst_respuestas_grupales || {}"

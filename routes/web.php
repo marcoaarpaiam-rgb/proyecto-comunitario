@@ -713,6 +713,8 @@ Route::post('/evaluacion-jurado/{token}/verificar-pin', [EvaluacionTrayectoContr
     ->name('evaluaciones.jurado.verificar-pin');
 Route::post('/evaluacion-jurado/{token}/calificar', [EvaluacionTrayectoController::class, 'guardarCalificacionJurado'])
     ->name('evaluaciones.jurado.calificar');
+Route::get('/evaluacion-jurado/{token}/planilla-pdf', [EvaluacionTrayectoController::class, 'exportarPlanillaJuradoPorToken'])
+    ->name('evaluaciones.jurado.planilla-pdf');
 
 // Ruta informativa de acceso previo (desactivado por seguridad)
 Route::get('/evaluacion-invitado', [EvaluacionTrayectoController::class, 'mostrarAccesoInvitado'])

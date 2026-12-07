@@ -441,8 +441,15 @@ class EvaluacionTrayectoController extends Controller
             return back()->withErrors(['error' => $e->getMessage()]);
         }
 
-        return redirect()->route('evaluaciones.recorrido', $request->id_proyecto)
-            ->with('success', "Instrumento oficial guardado y consolidado correctamente (Promedio: {$res['promedio_20']} / 20 pts).");
+        return redirect()->route('evaluaciones.recorrido', $request->id_proyecto)->with([
+            'success'         => "Instrumento oficial guardado y consolidado correctamente (Promedio: {$res['promedio_20']} / 20 pts).",
+            'pdf_relleno_url' => route('evaluaciones.planilla-pdf', [
+                'id_equipo' => $request->id_equipo,
+                'actor'     => $request->actor,
+                'codigo'    => $request->codigo_instrumento,
+                'modo'      => 'relleno',
+            ]),
+        ]);
     }
 
     /**
@@ -986,6 +993,7 @@ class EvaluacionTrayectoController extends Controller
         $instrumentosPrevios = DB::table('evaluacion_instrumento_respuestas')
             ->where('einst_id_proyecto', $proyecto->pco_id)
             ->whereIn('einst_actor', ['jurado', 'comunidad'])
+            ->orderByDesc('updated_at')
             ->get()
             ->map(function ($r) {
                 $r->einst_respuestas_grupales = $r->einst_respuestas_grupales ? json_decode($r->einst_respuestas_grupales, true) : [];
@@ -1052,7 +1060,25 @@ class EvaluacionTrayectoController extends Controller
     }
 
     /**
-     * Exporta la Planilla Oficial de Evaluación en blanco (PDF) para respaldo híbrido / firma autógrafa.
+     * Descarga pública protegida por token (12h) de la planilla oficial (en blanco o rellena) desde PanelJurado.
+     */
+    public function exportarPlanillaJuradoPorToken(Request $request, string $token)
+    {
+        $proyecto = DB::table('proyecto_comunidad')->where('token_jurado', $token)->first();
+        if (!$proyecto) {
+            abort(404, 'Enlace de evaluación no válido.');
+        }
+
+        $expiraAt = $proyecto->token_jurado_expira_at ? Carbon::parse($proyecto->token_jurado_expira_at) : null;
+        if (!$expiraAt || now()->greaterThan($expiraAt)) {
+            abort(403, 'El enlace temporal de evaluación ha expirado.');
+        }
+
+        return $this->exportarPlanillaEvaluacionPdf($request, (int) $proyecto->pco_id_equ);
+    }
+
+    /**
+     * Exporta la Planilla Oficial de Evaluación en blanco o rellena (PDF).
      */
     public function exportarPlanillaEvaluacionPdf(Request $request, int $id_equipo)
     {

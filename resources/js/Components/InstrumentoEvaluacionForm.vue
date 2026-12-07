@@ -436,4 +436,6 @@ const setObsInd = (uid, val) => {
 
 watch(() => props.plantilla?.codigo, () => inicializar(), { immediate: true });
 watch(() => props.respuestasGrupalesIniciales, () => inicializar(), { deep: true });
+watch(() => props.respuestasIndividualesIniciales, () => inicializar(), { deep: true });
+watch(() => props.integrantes, () => inicializar(), { deep: true });
 </script>

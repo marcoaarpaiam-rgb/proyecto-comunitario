@@ -82,9 +82,9 @@
                     @php $val = isset($itemsEst[$it['codigo']]) ? (float) $itemsEst[$it['codigo']] : null; @endphp
                     <tr>
                         <td>{{ $it['label'] }}</td>
-                        <td class="text-center fw-bold">{{ $val === 1.0 ? 'X (1)' : '' }}</td>
-                        <td class="text-center fw-bold">{{ $val === 0.5 ? 'X (0,50)' : '' }}</td>
-                        <td class="text-center fw-bold">{{ $val === 0.0 ? 'X (0)' : '' }}</td>
+                        <td class="text-center fw-bold">{{ $val !== null && abs($val - 1.0) < 0.01 ? 'X (1)' : '' }}</td>
+                        <td class="text-center fw-bold">{{ $val !== null && abs($val - 0.5) < 0.01 ? 'X (0,50)' : '' }}</td>
+                        <td class="text-center fw-bold">{{ $val !== null && abs($val) < 0.01 ? 'X (0)' : '' }}</td>
                     </tr>
                 @endforeach
                 <tr>

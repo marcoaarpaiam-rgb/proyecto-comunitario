@@ -55,9 +55,21 @@
 
             <div class="content p-3 p-md-4">
                 <!-- Alertas Flash -->
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i> {{ $page.props.flash.success }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
+                    <div>
+                        <i class="bi bi-check-circle-fill me-2"></i> {{ $page.props.flash.success }}
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a
+                            v-if="$page.props.flash?.pdf_relleno_url"
+                            :href="$page.props.flash.pdf_relleno_url"
+                            target="_blank"
+                            class="btn btn-sm btn-success fw-bold rounded-pill px-3"
+                        >
+                            <i class="bi bi-file-earmark-check me-1"></i>Descargar Planilla Rellena (PDF)
+                        </a>
+                        <button type="button" class="btn-close position-static" data-bs-dismiss="alert"></button>
+                    </div>
                 </div>
                 <div v-if="$page.props.flash?.error" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $page.props.flash.error }}

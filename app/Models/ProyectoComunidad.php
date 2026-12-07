@@ -103,6 +103,11 @@ class ProyectoComunidad extends Model
         return $this->hasOne(ResultadoProyecto::class, 'rpr_id_pco', 'pco_id');
     }
 
+    public function resultadoProyecto()
+    {
+        return $this->resultado();
+    }
+
     public function cartaPresentacion()
     {
         return $this->hasOne(CartaPresentacion::class, 'cpr_id_pco', 'pco_id');
