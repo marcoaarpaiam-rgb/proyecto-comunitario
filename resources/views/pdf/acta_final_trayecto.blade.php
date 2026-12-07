@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <title>Acta de Evaluación Socialización PST - {{ $proyecto->codigo_equipo }}</title>
     <style>
-        @page { margin: 13mm 14mm 14mm 14mm; size: letter portrait; }
+        @page { margin: 23mm 13mm 18mm 13mm; size: letter portrait; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.6pt; color: #111; line-height: 1.32; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111; line-height: 1.3; }
+@include('pdf.partials.membrete_css')
         .header { text-align: center; border-bottom: 2px solid #a71d2a; padding-bottom: 5px; margin-bottom: 8px; }
         .header p.inst { font-size: 7.5pt; font-weight: bold; text-transform: uppercase; color: #333; line-height: 1.2; }
         .header h1 { font-size: 11.5pt; color: #111; text-transform: uppercase; margin-top: 4px; letter-spacing: 0.4px; }
@@ -29,6 +30,7 @@
     </style>
 </head>
 <body>
+@include('pdf.partials.membrete_institucional')
 @php
     $fechaCierre = $acta->fecha_cierre ? \Carbon\Carbon::parse($acta->fecha_cierre) : now();
     $ciudad = $acta->ciudad_acta ?: 'Acarigua';

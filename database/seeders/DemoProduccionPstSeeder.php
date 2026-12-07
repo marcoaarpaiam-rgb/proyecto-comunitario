@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use App\Services\EvaluacionTrayectoService;
 use App\Services\InstrumentosPstService;
+use App\Models\Equipo;
+use App\Models\Seccion;
 
 class DemoProduccionPstSeeder extends Seeder
 {
@@ -271,11 +273,22 @@ class DemoProduccionPstSeeder extends Seeder
                 }));
 
                 // Reservamos primeros grupos para equipos modelo en 221, 441, 661, 881; el resto en equipos normales de 4
+                $secObj = Seccion::with('trayecto.pnf')->find($secId);
+                $prefijoSec = $secObj ? Equipo::prefijoOficialSeccion($secObj)['prefix'] : "PNFI-ACA11-{$sd['codigo']}";
                 $chunks = array_chunk($disponibles, 4);
+                $totalPlanSec = max(1, count($chunks));
                 foreach ($chunks as $cIdx => $grupo) {
                     if (count($grupo) < 3) continue; // mínimo 3 por equipo
-                    $equCod = "PROD-{$sd['codigo']}-E" . ($cIdx + 1);
-                    if (DB::table('equipo')->where('equ_codigo', $equCod)->exists()) continue;
+                    $tituloGrupo = "Solución Tecnológica {$sd['codigo']} Grupo " . ($cIdx + 1);
+                    $equCod = "{$prefijoSec}-" . ($cIdx + 1) . "/{$totalPlanSec}";
+                    $legacyCod = "PROD-{$sd['codigo']}-E" . ($cIdx + 1);
+                    if (
+                        DB::table('equipo')->where('equ_id_sec', $secId)->where('equ_titulo', $tituloGrupo)->exists()
+                        || DB::table('equipo')->where('equ_codigo', $equCod)->exists()
+                        || DB::table('equipo')->where('equ_codigo', $legacyCod)->exists()
+                    ) {
+                        continue;
+                    }
 
                     // Los primeros equipos de 221, 441, 661, 881 los reservamos para casos especiales abajo (si no existen)
                     if (in_array($sd['codigo'], ['221', '441', '661', '881'], true) && $cIdx < 3) {
@@ -501,6 +514,34 @@ class DemoProduccionPstSeeder extends Seeder
             $this->poblarPreSocYFinal($resT4React['equ_id'], $resT4React['pco_id'], 4, $resT4React['integrantes'], $profPrincipalId, 'pendiente_acta', '882026', 'demo_jurado_token_pst4_activo_48chars_000002');
             $this->evaluar4ActoresOficiales($evalSvc, $instSvc, $resT4React['pco_id'], $resT4React['equ_id'], 4, $resT4React['integrantes'], $profPrincipalId, 'sin_cerrar');
 
+            // ── 5.5 NORMALIZAR 100% DE CÓDIGOS A NOMENCLATURA OFICIAL PNFI-ACA ───────────
+            foreach (Seccion::pluck('sec_id') as $secNormId) {
+                Equipo::recalcularCodigosSeccion((int) $secNormId, null, $coordId, true);
+            }
+
+            $codT1Alfa = DB::table('equipo')->where('equ_id', $resT1Alfa['equ_id'])->value('equ_codigo');
+            $codT1Act  = DB::table('equipo')->where('equ_id', $resT1Activo['equ_id'])->value('equ_codigo');
+            $codT2Sel  = DB::table('equipo')->where('equ_id', $resT2Sel['equ_id'])->value('equ_codigo');
+            $codT2Cer  = DB::table('equipo')->where('equ_id', $resT2Cer['equ_id'])->value('equ_codigo');
+            $codT3Apl  = DB::table('equipo')->where('equ_id', $resT3Apl['equ_id'])->value('equ_codigo');
+            $codT3Cero = DB::table('equipo')->where('equ_id', $resT3Cero['equ_id'])->value('equ_codigo');
+            $codT4React = DB::table('equipo')->where('equ_id', $resT4React['equ_id'])->value('equ_codigo');
+
+            foreach ([
+                [$resT1Alfa['pco_id'], $codT1Alfa, $resT1Alfa['equ_id']],
+                [$resT1Activo['pco_id'], $codT1Act, $resT1Activo['equ_id']],
+                [$resT2Sel['pco_id'], $codT2Sel, $resT2Sel['equ_id']],
+                [$resT2Cer['pco_id'], $codT2Cer, $resT2Cer['equ_id']],
+                [$resT3Apl['pco_id'], $codT3Apl, $resT3Apl['equ_id']],
+                [$resT3Cero['pco_id'], $codT3Cero, $resT3Cero['equ_id']],
+                [$resT4React['pco_id'], $codT4React, $resT4React['equ_id']],
+            ] as [$pcoUpdId, $codOficial, $equUpdId]) {
+                $titUpd = DB::table('equipo')->where('equ_id', $equUpdId)->value('equ_titulo');
+                DB::table('proyecto_comunidad')->where('pco_id', $pcoUpdId)->update([
+                    'pco_resumen' => "Proyecto modelo oficial {$codOficial}: {$titUpd}.",
+                ]);
+            }
+
             // ── 6. SOLICITUDES DE CATÁLOGO (PENDIENTE, APROBADA, RECHAZADA) ───────────────
             $liderActivoId = DB::table('usuario')->where('usu_cedula', '27000102')->value('usu_id') ?? $liderPrincipalId;
             $solicitudesDemo = [
@@ -531,16 +572,17 @@ class DemoProduccionPstSeeder extends Seeder
             }
 
             // ── 7. NOTIFICACIONES CLICABLES (LEÍDAS Y NO LEÍDAS) ──────────────────────────
+            DB::table('notificacion')->where('not_mensaje', 'like', '%DEMO-%')->delete();
             $tnoId = DB::table('tipo_notificacion')->value('tno_id') ?? 1;
             $notifs = [
-                [$coordId, 'El equipo DEMO-T2-CERRADO culminó sus 4 evaluaciones y cerró su Acta Final.', '/coordinador/resultados', 'success', false, $resT2Cer['equ_id']],
-                [$coordId, 'Equipo DEMO-T3-CERO cerrado automáticamente por quedar sin integrantes activos.', '/coordinador/equipos', 'warning', true, $resT3Cero['equ_id']],
+                [$coordId, "El equipo {$codT2Cer} culminó sus 4 evaluaciones y cerró su Acta Final.", '/coordinador/resultados', 'success', false, $resT2Cer['equ_id']],
+                [$coordId, "Equipo {$codT3Cero} cerrado automáticamente por quedar sin integrantes activos.", '/coordinador/equipos', 'warning', true, $resT3Cero['equ_id']],
                 [$profPrincipalId, 'Tienes una solicitud de catálogo pendiente de revisión (Centro Cultural Tomás Montilla).', '/profesor/equipos', 'warning', false, $resT1Activo['equ_id']],
-                [$profPrincipalId, 'Nuevo entregable pendiente de revisión en DEMO-T1-ACTIVO.', '/profesor/entregables', 'info', false, $resT1Activo['equ_id']],
-                [$profPrincipalId, 'Pre-socialización selectiva registrada en DEMO-T2-SELECTIVO (4 avanzan, 1 bloqueado).', '/profesor/socializaciones', 'info', true, $resT2Sel['equ_id']],
+                [$profPrincipalId, "Nuevo entregable pendiente de revisión en {$codT1Act}.", '/profesor/entregables', 'info', false, $resT1Activo['equ_id']],
+                [$profPrincipalId, "Pre-socialización selectiva registrada en {$codT2Sel} (4 avanzan, 1 bloqueado).", '/profesor/socializaciones', 'info', true, $resT2Sel['equ_id']],
                 [$liderPrincipalId, 'Recuerda completar la Autoevaluación estudiantil (10%) y revisar tus entregables.', '/lider/autoevaluacion', 'info', false, null],
                 [DB::table('usuario')->where('usu_cedula', '27000102')->value('usu_id') ?? $liderActivoId, 'Se aprobó tu solicitud de cargo y hay puntos de control por atender.', '/lider/equipo', 'success', false, $resT1Activo['equ_id']],
-                [DB::table('usuario')->where('usu_cedula', '27000201')->value('usu_id') ?? $liderActivoId, 'Socialización Final programada para DEMO-T2-SELECTIVO. Descarga las planillas oficiales.', '/lider/autoevaluacion', 'info', false, $resT2Sel['equ_id']],
+                [DB::table('usuario')->where('usu_cedula', '27000201')->value('usu_id') ?? $liderActivoId, "Socialización Final programada para {$codT2Sel}. Descarga las planillas oficiales.", '/lider/autoevaluacion', 'info', false, $resT2Sel['equ_id']],
             ];
             foreach ($notifs as [$uid, $msg, $url, $tipo, $leida, $equId]) {
                 DB::table('notificacion')->updateOrInsert(
@@ -646,13 +688,22 @@ class DemoProduccionPstSeeder extends Seeder
         return ['equ_id' => $equId, 'pco_id' => $pcoId, 'integrantes' => $cfg['integrantes']];
     }
 
-    private function asegurarEquipoEscenario(string $codigo, string $titulo, int $secId, int $traId, array $integrantes, int $comId, int $tprId, int $mprId, array $extra): array
+    private function asegurarEquipoEscenario(string $legacyCodigo, string $titulo, int $secId, int $traId, array $integrantes, int $comId, int $tprId, int $mprId, array $extra): array
     {
         $now = now();
-        $eq = DB::table('equipo')->where('equ_codigo', $codigo)->first();
+        $eq = DB::table('equipo')->where('equ_id_sec', $secId)->where('equ_titulo', $titulo)->first()
+            ?? DB::table('equipo')->where('equ_codigo', $legacyCodigo)->first();
         if (!$eq) {
+            $secObj = Seccion::with('trayecto.pnf')->find($secId);
+            $prefijoSec = $secObj ? Equipo::prefijoOficialSeccion($secObj)['prefix'] : "PNFI-ACA{$traId}1-000";
+            $nxt = DB::table('equipo')->where('equ_id_sec', $secId)->count() + 1;
+            $codigoInicial = "{$prefijoSec}-{$nxt}/{$nxt}";
+            while (DB::table('equipo')->where('equ_codigo', $codigoInicial)->exists()) {
+                $nxt++;
+                $codigoInicial = "{$prefijoSec}-{$nxt}/{$nxt}";
+            }
             $equId = DB::table('equipo')->insertGetId([
-                'equ_codigo'         => $codigo,
+                'equ_codigo'         => $codigoInicial,
                 'equ_titulo'         => $titulo,
                 'equ_status'         => true,
                 'equ_id_sec'         => $secId,
@@ -705,6 +756,7 @@ class DemoProduccionPstSeeder extends Seeder
 
         $pco = DB::table('proyecto_comunidad')->where('pco_id_equ', $equId)->first();
         if (!$pco) {
+            $codigoActualEq = DB::table('equipo')->where('equ_id', $equId)->value('equ_codigo') ?? $legacyCodigo;
             $pcoId = DB::table('proyecto_comunidad')->insertGetId([
                 'pco_id_equ'                    => $equId,
                 'pco_id_com'                    => $comId,
@@ -712,7 +764,7 @@ class DemoProduccionPstSeeder extends Seeder
                 'pco_id_mpr'                    => $mprId,
                 'pco_id_pco_previo'             => $extra['pco_previo'] ?? null,
                 'pco_justificacion_duplicidad'  => $extra['justificacion'] ?? null,
-                'pco_resumen'                   => "Proyecto modelo escenario {$codigo}: {$titulo}.",
+                'pco_resumen'                   => "Proyecto modelo oficial {$codigoActualEq}: {$titulo}.",
                 'pco_linea_investigacion'       => 'Ingeniería de Software y Soberanía Tecnológica',
                 'pco_proceso_investigacion'     => 'Investigación Acción Participativa Transformadora (IAPT)',
                 'pco_tipo_investigacion'        => 'Tecnológico Aplicado',

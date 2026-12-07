@@ -241,9 +241,13 @@ class TransicionSemestralService
                 'heq_id_usu_created' => $id_usuario ?? auth()->id(),
             ]);
 
-            // Actualizar sección del equipo
+            // Actualizar sección del equipo y recalcular código oficial PNFI-ACA{T}{S}-{SECCION}-{N}/{TOTAL}
             $equipo->equ_id_sec = $seccionNueva->sec_id;
             $equipo->save();
+
+            \App\Models\Equipo::recalcularCodigosSeccion((int) $seccionActual->sec_id, null, $id_usuario ?? auth()->id());
+            \App\Models\Equipo::recalcularCodigosSeccion((int) $seccionNueva->sec_id, null, $id_usuario ?? auth()->id());
+            $equipo->refresh();
 
             return [
                 'exito'            => true,

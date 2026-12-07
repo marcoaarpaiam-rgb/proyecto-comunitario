@@ -69,6 +69,8 @@ class EquipoController extends Controller
             'equ_id_usu_updated' => auth()->id(),
         ]);
 
+        Equipo::recalcularCodigosSeccion((int) $equipo->equ_id_sec, null, auth()->id());
+
         $proyecto = $equipo->proyectoComunidad;
         if ($proyecto) {
             $proyecto->update([
@@ -418,20 +420,13 @@ class EquipoController extends Controller
             $semestre = (int) ($request->equ_semestre ?: 1);
         }
 
-        $traNum = (int) ceil($semestre / 2); // 131/231->T1, 331/431->T2, 531/631->T3, 731/831->T4
+        ['prefix' => $prefix, 'tra_num' => $traNum, 'semestre' => $semestre] = Equipo::prefijoOficialSeccion($seccion, $semestre);
         $trayecto = Trayecto::where('tra_numero', $traNum)->first() ?? $seccion->trayecto;
-        $sede     = strtoupper(config('siscon.sede', 'ACA'));
-        $pnf      = strtoupper($trayecto?->pnf?->pnf_siglas ?? $seccion->trayecto?->pnf?->pnf_siglas ?? 'PNFI');
 
-        $minimoPermitido = max($numero, $maxNumeroExistente);
-        if ($totalSec < $minimoPermitido) {
-            return back()->withErrors([
-                'equ_total_seccion' => "La cantidad total de equipos ({$totalSec}) no puede ser menor al número de grupo más alto de la sección ({$minimoPermitido})."
-            ]);
-        }
+        $totalSec = max($totalSec, $equiposActivosSeccion->count() + 1, $numero, $maxNumeroExistente);
 
-        // Código institucional garantizado con el semestre del equipo
-        $codigo = "{$pnf}-{$sede}{$traNum}{$semestre}-{$seccion->sec_codigo}-{$numero}/{$totalSec}";
+        // Código institucional garantizado: PNFI-ACA{TRAYECTO}{SEMESTRE}-{SECCION}-{NRO}/{TOTAL}
+        $codigo = "{$prefix}-{$numero}/{$totalSec}";
 
         // Validar que el código no esté duplicado entre equipos activos
         if (Equipo::where('equ_codigo', $codigo)->where('equ_status', true)->exists()) {
@@ -492,6 +487,14 @@ class EquipoController extends Controller
         }
 
         DB::transaction(function () use ($request, $seccion, $trayecto, $codigo, $integrantes, $total, $crearProyecto, $proy, $beneficiarios, $totalSec, $justifDuplicidad) {
+            // Liberar código si algún inactivo lo ocupaba sin marca #DIS
+            Equipo::where('equ_codigo', $codigo)->where('equ_status', false)->get()->each(function ($inactivo) {
+                $inactivo->update([
+                    'equ_codigo'         => str_contains($inactivo->equ_codigo, '#DIS') ? $inactivo->equ_codigo : ($inactivo->equ_codigo . '#DIS' . $inactivo->equ_id),
+                    'equ_id_usu_updated' => auth()->id(),
+                ]);
+            });
+
             $equipo = Equipo::create([
                 'equ_codigo'                   => $codigo,
                 'equ_titulo'                   => $request->equ_titulo,
@@ -504,25 +507,8 @@ class EquipoController extends Controller
                 'equ_id_usu_created'           => auth()->id(),
             ]);
 
-            // Si se estableció o modificó el total de equipos de la sección,
-            // sincronizar el denominador en los códigos de todos los demás equipos de esta sección
-            if ($totalSec > 0) {
-                $otrosEquipos = Equipo::where('equ_id_sec', $seccion->sec_id)
-                    ->where('equ_id', '!=', $equipo->equ_id)
-                    ->get();
-
-                foreach ($otrosEquipos as $otro) {
-                    if (preg_match('/^(.*-\d+)\/\d+$/', $otro->equ_codigo, $match)) {
-                        $nuevoCodigo = $match[1] . '/' . $totalSec;
-                        if ($nuevoCodigo !== $otro->equ_codigo) {
-                            $otro->update([
-                                'equ_codigo'         => $nuevoCodigo,
-                                'equ_id_usu_updated' => auth()->id(),
-                            ]);
-                        }
-                    }
-                }
-            }
+            // Sincronizar el denominador /{TOTAL} en los códigos de todos los equipos activos de esta sección
+            Equipo::recalcularCodigosSeccion((int) $seccion->sec_id, $totalSec, auth()->id());
 
             HistorialEquipo::create([
                 'heq_id_equ'         => $equipo->equ_id,
@@ -643,18 +629,8 @@ class EquipoController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($equiposSeccion, $nuevoTotal) {
-            foreach ($equiposSeccion as $eq) {
-                if (preg_match('/^(.*-\d+)\/\d+$/', (string) $eq->equ_codigo, $match)) {
-                    $nuevoCodigo = $match[1] . '/' . $nuevoTotal;
-                    if ($nuevoCodigo !== $eq->equ_codigo) {
-                        $eq->update([
-                            'equ_codigo'         => $nuevoCodigo,
-                            'equ_id_usu_updated' => auth()->id(),
-                        ]);
-                    }
-                }
-            }
+        DB::transaction(function () use ($seccion, $nuevoTotal) {
+            Equipo::recalcularCodigosSeccion((int) $seccion->sec_id, $nuevoTotal, auth()->id());
         });
 
         return back()->with('success', "Total de equipos de la sección {$seccion->sec_codigo} actualizado a {$nuevoTotal}.");
@@ -1704,6 +1680,8 @@ class EquipoController extends Controller
                 'equ_id_usu_updated' => auth()->id()
             ]);
 
+            Equipo::recalcularCodigosSeccion((int) $equipo->equ_id_sec, null, auth()->id());
+
             // Desactivar puntos de control y entregables del equipo disuelto
             $equipo->puntosControl()->update(['puc_status' => false]);
             $equipo->entregables()->whereNull('entr_aprobado')->update(['entr_status' => false]);
@@ -1814,6 +1792,8 @@ class EquipoController extends Controller
                 'equ_status'         => true,
                 'equ_id_usu_updated' => auth()->id()
             ]);
+
+            Equipo::recalcularCodigosSeccion((int) $equipo->equ_id_sec, null, auth()->id());
 
             EquipoIntegrante::whereIn('ein_id', $porRestaurar->pluck('ein_id'))->update([
                 'ein_status' => true, 'ein_fecha_salida' => null, 'ein_id_usu_updated' => auth()->id(),

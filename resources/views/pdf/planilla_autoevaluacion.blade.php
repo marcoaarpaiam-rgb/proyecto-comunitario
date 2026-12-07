@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <title>Planilla Autoevaluación PST - {{ $equipo->equ_codigo }}</title>
     <style>
-        @page { margin: 14mm 15mm 14mm 15mm; size: letter portrait; }
+        @page { margin: 23mm 13mm 18mm 13mm; size: letter portrait; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; color: #111; line-height: 1.3; }
-        .boleta { border: 1.5px solid #333; padding: 10px 12px; margin-bottom: 14px; page-break-inside: avoid; }
+        body { font-family: Arial, Helvetica, sans-serif; font-size: 8.3pt; color: #111; line-height: 1.25; }
+@include('pdf.partials.membrete_css')
+        .boleta { border: 1.5px solid #333; padding: 7px 10px; margin-bottom: 10px; page-break-inside: avoid; }
         .header { text-align: center; border-bottom: 2px solid #a71d2a; padding-bottom: 4px; margin-bottom: 7px; }
         .header h1 { font-size: 10.5pt; text-transform: uppercase; color: #a71d2a; }
         .header h2 { font-size: 8.5pt; font-weight: bold; color: #222; }
@@ -21,6 +22,7 @@
     </style>
 </head>
 <body>
+@include('pdf.partials.membrete_institucional')
 @php
     $esRelleno = ($modo ?? 'blanco') === 'relleno';
     $integrantesActivos = $equipo->integrantes->where('ein_status', true)->values();

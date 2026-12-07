@@ -917,12 +917,12 @@ const props = defineProps({
     tutor: Object,
     docente: Object,
     responsable_comunidad: Object,
-    historial_eventos: Array,
-    puntos_control: Array,
-    evaluaciones_semestrales: Array,
-    socializaciones: Array,
-    integrantes_detalles: Array,
-    evaluaciones_token: Array,
+    historial_eventos: { type: Array, default: () => [] },
+    puntos_control: { type: Array, default: () => [] },
+    evaluaciones_semestrales: { type: Array, default: () => [] },
+    socializaciones: { type: Array, default: () => [] },
+    integrantes_detalles: { type: Array, default: () => [] },
+    evaluaciones_token: { type: Array, default: () => [] },
     plantillas_por_rol: { type: Object, default: () => ({}) },
     instrumentos_previos: { type: Array, default: () => [] },
     consolidado_100: { type: Object, default: null },
@@ -970,6 +970,7 @@ const aplicarRubricaATodos = () => {
 };
 
 const tabActiva = ref('evaluacion');
+const puntosControl = computed(() => props.puntos_control || []);
 const estudianteSeleccionado = ref(props.integrantes_detalles?.[0] || null);
 const loadingSubmit = ref(false);
 

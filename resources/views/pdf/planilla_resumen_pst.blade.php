@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <title>{{ $tipo === 'visitas' ? 'Control de Visitas PST' : 'Planilla Resumen PST' }} - {{ $equipo->equ_codigo }}</title>
     <style>
-        @page { margin: 13mm 14mm 14mm 14mm; size: letter portrait; }
+        @page { margin: 23mm 13mm 18mm 13mm; size: letter portrait; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 8.3pt; color: #111; line-height: 1.3; }
+@include('pdf.partials.membrete_css')
         .header { text-align: center; border-bottom: 2px solid #a71d2a; padding-bottom: 5px; margin-bottom: 8px; }
         .header p.inst { font-size: 7.5pt; font-weight: bold; text-transform: uppercase; color: #333; }
         .header h1 { font-size: 11.5pt; color: #111; text-transform: uppercase; margin-top: 3px; }
@@ -20,6 +21,7 @@
     </style>
 </head>
 <body>
+@include('pdf.partials.membrete_institucional')
 @php
     $esRelleno = ($modo ?? 'blanco') === 'relleno';
     $integrantesActivos = $equipo->integrantes->where('ein_status', true)->values();
