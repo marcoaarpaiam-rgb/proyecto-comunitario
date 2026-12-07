@@ -65,6 +65,7 @@ class SocializacionController extends Controller
             'socializaciones' => Socializacion::whereIn('soc_id_equ', $equipos->pluck('equ_id'))
                 ->with([
                     'equipo.seccion.trayecto',
+                    'equipo.integrantes.usuario',
                     'equipo.proyectoComunidad.comunidad',
                     'equipo.socializaciones.tipoSocializacion',
                     'trayecto',

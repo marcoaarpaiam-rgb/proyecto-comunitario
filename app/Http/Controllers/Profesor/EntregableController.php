@@ -17,19 +17,25 @@ class EntregableController extends Controller
 
     public function index()
     {
-        $profesor  = auth()->user();
-        $secciones = $profesor->seccionesProfesor()
-            ->where('pse_status', true)->pluck('pse_id_sec');
-        $equiposModelos = Equipo::whereIn('equ_id_sec', $secciones)
+        $profesor = auth()->user();
+        $profSecciones = $profesor->seccionesProfesor()
+            ->where('pse_status', true)
+            ->with(['seccion.trayecto', 'seccion.turno'])
+            ->get();
+        $seccionesIds = $profSecciones->pluck('pse_id_sec');
+
+        $equiposModelos = Equipo::whereIn('equ_id_sec', $seccionesIds)
             ->where('equ_status', true)
-            ->with(['seccion', 'trayecto'])
+            ->with(['seccion', 'trayecto', 'integrantes.usuario'])
+            ->orderBy('equ_codigo')
             ->get(['equ_id', 'equ_codigo', 'equ_titulo', 'equ_id_sec', 'equ_id_tra']);
         $equiposIds = $equiposModelos->pluck('equ_id');
 
         return Inertia::render('Profesor/Entregables', [
+            'secciones'   => $profSecciones->map(fn($ps) => $ps->seccion)->filter()->values(),
             'equipos'     => $equiposModelos,
             'entregables' => Entregable::whereIn('entr_id_equ', $equiposIds)
-                ->with(['equipo', 'tipoEntregable', 'catalogoPnfi'])
+                ->with(['equipo.seccion', 'equipo.integrantes.usuario', 'tipoEntregable', 'catalogoPnfi'])
                 ->select('entr_id','entr_id_equ','entr_id_tet','entr_id_cep','entr_nombre_archivo',
                         'entr_ruta','entr_version','entr_aprobado','entr_fecha_subida',
                         'entr_observacion_rechazo')

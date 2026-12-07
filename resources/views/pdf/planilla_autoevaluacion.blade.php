@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <title>Planilla Autoevaluación PST - {{ $equipo->equ_codigo }}</title>
     <style>
-        @page { margin: 23mm 13mm 18mm 13mm; size: letter portrait; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, h1, h2, h3, h4, h5, p, div, table, th, td, ul, li { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; font-size: 8.3pt; color: #111; line-height: 1.25; }
 @include('pdf.partials.membrete_css')
         .boleta { border: 1.5px solid #333; padding: 7px 10px; margin-bottom: 10px; page-break-inside: avoid; }

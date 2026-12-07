@@ -51,6 +51,20 @@
                                 <div v-if="!proyecto" class="alert alert-warning mb-0">
                                     Tu equipo aún no tiene un proyecto comunitario postulado.
                                 </div>
+                                <div v-else-if="!autoevaluacionHabilitada" class="alert alert-warning border-2 border-warning rounded-3 mb-0 p-4">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <i class="bi bi-shield-lock-fill text-warning fs-2 flex-shrink-0"></i>
+                                        <div>
+                                            <h6 class="fw-bold text-dark mb-1">Autoevaluación aún no habilitada</h6>
+                                            <p class="mb-2 small text-dark">
+                                                La autoevaluación estudiantil (10%) se habilitará automáticamente una vez que el docente apruebe la <strong>Pre-socialización</strong> y autorice la <strong>Socialización Final</strong> del equipo.
+                                            </p>
+                                            <div v-if="motivoBloqueoAutoevaluacion" class="small text-muted fw-semibold">
+                                                <i class="bi bi-info-circle me-1"></i>{{ motivoBloqueoAutoevaluacion }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                                 <form v-else @submit.prevent="guardar">
                                     <InstrumentoEvaluacionForm
                                         :plantilla="plantilla"
@@ -150,6 +164,8 @@ const props = defineProps({
     respuestasGuardadas: Object,
     consolidado100: Object,
     actaCerrada: Boolean,
+    autoevaluacionHabilitada: { type: Boolean, default: false },
+    motivoBloqueoAutoevaluacion: { type: String, default: "" },
     plantillasPdf: Array,
 });
 

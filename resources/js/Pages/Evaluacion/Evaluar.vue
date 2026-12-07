@@ -224,6 +224,15 @@
 
                         <div class="card shadow-sm border-0 mb-4 rounded-3">
                             <div class="card-body p-3">
+                                <div v-if="nivelLogroInstActual" class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded-3 bg-light border mb-3">
+                                    <div class="small fw-bold text-dark">
+                                        Nivel de Logro Institucional <span class="badge bg-dark-subtle text-dark border ms-1">Automático</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge px-3 py-1" :class="nivelLogroInstActual.badgeClass">{{ nivelLogroInstActual.valor }}</span>
+                                        <span class="small text-muted font-monospace">{{ Number(promedioInstActual || 0).toFixed(2) }} / 20.00 pts</span>
+                                    </div>
+                                </div>
                                 <label class="form-label small fw-bold">Observaciones y/o Recomendaciones del Instrumento</label>
                                 <textarea
                                     v-model="formInst.observaciones"
@@ -432,17 +441,22 @@
                         </div>
                         <div class="card-body p-4">
                             <div class="row mb-3">
-                                <div class="col-md-6">
-                                    <label for="nivel_logro_cualitativo" class="form-label fw-bold small text-dark">
-                                        Nivel de Logro Cualitativo Institucional <span class="text-danger">*</span>:
+                                <div class="col-md-8">
+                                    <label class="form-label fw-bold small text-dark d-block">
+                                        Nivel de Logro Cualitativo Institucional <span class="badge bg-dark-subtle text-dark border ms-1">Cálculo Automático</span>
                                     </label>
-                                    <SelectBuscable
-                                        v-model="form.nivel_logro_cualitativo"
-                                        :options="opcionesNivelLogroEval"
-                                        :has-error="!!form.errors.nivel_logro_cualitativo"
-                                        placeholder="-- Seleccione el nivel de logro alcanzado --"
-                                    />
-                                    <div class="form-text small">Refleja la apreciación formativa y cualitativa según lineamientos del PNFI.</div>
+                                    <div class="p-3 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge fs-6 px-3 py-2" :class="nivelLogroFallback.badgeClass">
+                                                {{ nivelLogroFallback.valor }}
+                                            </span>
+                                            <span class="small fw-semibold text-dark">({{ nivelLogroFallback.rango }})</span>
+                                        </div>
+                                        <span class="small text-muted font-monospace">
+                                            Total rúbrica: <strong>{{ totalPuntaje.toFixed(2) }} / 20.00 pts</strong>
+                                        </span>
+                                    </div>
+                                    <div class="form-text small">Se determina automáticamente según la escala oficial PNFI / PST 2018.</div>
                                 </div>
                             </div>
 
@@ -503,6 +517,7 @@ import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import InstrumentoEvaluacionForm from "@/Components/InstrumentoEvaluacionForm.vue";
+import { calcularNivelLogro } from "@/utils/nivelLogro";
 
 const props = defineProps({
     recorrido: Object,
@@ -618,6 +633,11 @@ const totalPuntaje = computed(() => {
     return Math.round(sum * 100) / 100;
 });
 
+const nivelLogroFallback = computed(() => calcularNivelLogro(totalPuntaje.value));
+watch(nivelLogroFallback, (info) => {
+    form.nivel_logro_cualitativo = info.valor;
+}, { immediate: true });
+
 const hayExceso = computed(() => {
     for (const criterio of props.criterios || []) {
         const val = Number(form.criterios[criterio.id_criterio]) || 0;
@@ -667,10 +687,15 @@ watch(codigoPlantillaSel, (nuevo) => {
     }
 });
 
+const promedioInstActual = ref(20);
+const nivelLogroInstActual = computed(() => calcularNivelLogro(promedioInstActual.value));
+
 const onInstrumentoChange = (data) => {
     formInst.value.codigo_instrumento = codigoPlantillaSel.value;
     formInst.value.respuestas_grupales = data.respuestas_grupales || {};
     formInst.value.respuestas_individuales = data.respuestas_individuales || {};
+    promedioInstActual.value = Number(data.promedio_20 ?? 20);
+    formInst.value.nivel_logro_cualitativo = data.nivel_logro_calculado || nivelLogroInstActual.value.valor;
 };
 
 const submitInstrumentoOficial = () => {

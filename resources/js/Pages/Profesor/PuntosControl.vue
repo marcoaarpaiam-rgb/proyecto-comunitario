@@ -85,7 +85,7 @@
                         </p>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <div v-if="(secciones || []).length > 0" style="min-width: 210px;">
+                        <div v-if="(secciones || []).length > 0" style="min-width: 195px;">
                             <SelectBuscable
                                 v-model="filtroSeccion"
                                 :options="opcionesSeccionesFiltro"
@@ -94,12 +94,21 @@
                                 search-placeholder="Filtrar sección..."
                             />
                         </div>
+                        <div v-if="(equipos || []).length > 0" style="min-width: 245px;">
+                            <SelectBuscable
+                                v-model="filtroEquipo"
+                                :options="opcionesEquiposFiltro"
+                                size="sm"
+                                placeholder="Todos los equipos..."
+                                search-placeholder="Filtrar equipo..."
+                            />
+                        </div>
                         <div class="srch">
                             <i class="bi bi-search"></i
                             ><input
                                 v-model="busqueda"
                                 type="text"
-                                placeholder="Buscar..."
+                                placeholder="Título, líder o código..."
                             />
                         </div>
                     </div>
@@ -431,8 +440,11 @@
                                         {{ puc.puc_nombre }}
                                     </td>
                                     <td>
-                                        <div class="d-flex align-items-center gap-1 flex-wrap">
-                                            <span class="bs bp">{{ puc.equipo?.equ_codigo }}</span>
+                                        <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                                            <span class="bs bp font-monospace">{{ puc.equipo?.equ_codigo }}</span>
+                                            <span class="badge bg-dark-subtle text-dark border" style="font-size: 0.7rem;">
+                                                Sec. {{ obtenerCodigoSeccion(puc.equipo, secciones) }}
+                                            </span>
                                             <Link
                                                 :href="`/profesor/equipos/${puc.puc_id_equ}/expediente`"
                                                 class="btn btn-xs btn-outline-info py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1"
@@ -456,6 +468,12 @@
                                                 </span>
                                                 {{ getEtiquetaSemaforo(diagnosticosEquipos[puc.puc_id_equ].semaforo) }}
                                             </button>
+                                        </div>
+                                        <div class="small fw-semibold text-dark text-truncate" style="max-width: 260px;" :title="puc.equipo?.equ_titulo">
+                                            {{ tituloCortoEquipo(puc.equipo, 46) }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">
+                                            <i class="bi bi-person-badge me-1 text-danger"></i>Líder: <strong>{{ obtenerLiderEquipo(puc.equipo) }}</strong>
                                         </div>
                                     </td>
                                     <td>
@@ -926,6 +944,12 @@ import SemaforoEquipo from "@/Components/SemaforoEquipo.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
 import ModalPuntoControl from "@/Components/ModalPuntoControl.vue";
 import ModalSeguimiento from "@/Components/ModalSeguimiento.vue";
+import {
+    obtenerLiderEquipo,
+    tituloCortoEquipo,
+    obtenerCodigoSeccion,
+    opcionesEquiposPorSeccion,
+} from "@/utils/equipoContexto";
 
 const modalPuntoRef = ref(null);
 const modalSegRef = ref(null);
@@ -963,6 +987,7 @@ const iniciales = computed(() => {
 });
 const busqueda = ref("");
 const filtroSeccion = ref("");
+const filtroEquipo = ref("");
 const seccionSeleccionadaModal = ref("");
 const filtroSemaforo = ref("");
 const equipoSeleccionadoDiag = ref("");
@@ -1084,6 +1109,19 @@ const opcionesSeccionesFiltro = computed(() => [
     })),
 ]);
 
+const opcionesEquiposFiltro = computed(() =>
+    opcionesEquiposPorSeccion(props.equipos, filtroSeccion.value, props.secciones)
+);
+
+watch(filtroSeccion, (secVal) => {
+    if (secVal && filtroEquipo.value) {
+        const eq = (props.equipos || []).find((e) => String(e.equ_id) === String(filtroEquipo.value));
+        if (eq && String(eq.equ_id_sec) !== String(secVal)) {
+            filtroEquipo.value = "";
+        }
+    }
+});
+
 const opcionesEquiposDiag = computed(() => {
     const opts = [{ value: "", label: "Buscar equipo para ver ruta crítica..." }];
     Object.entries(props.diagnosticosEquipos || {}).forEach(([idEq, diag]) => {
@@ -1102,12 +1140,34 @@ const esConfirmado = (puc) => {
     return Boolean(seg && (seg.seq_cumplido === true || seg.seq_cumplido === 1));
 };
 
+const puntosBaseFiltrados = computed(() => {
+    let list = listaPuntosControl.value;
+    if (filtroSeccion.value) {
+        list = list.filter((p) => String(p.equipo?.equ_id_sec) === String(filtroSeccion.value));
+    }
+    if (filtroEquipo.value) {
+        list = list.filter((p) => String(p.puc_id_equ) === String(filtroEquipo.value));
+    }
+    if (busqueda.value.trim()) {
+        const q = busqueda.value.toLowerCase();
+        list = list.filter(
+            (p) =>
+                p.puc_nombre?.toLowerCase().includes(q) ||
+                p.equipo?.equ_codigo?.toLowerCase().includes(q) ||
+                p.equipo?.equ_titulo?.toLowerCase().includes(q) ||
+                obtenerLiderEquipo(p.equipo).toLowerCase().includes(q) ||
+                obtenerCodigoSeccion(p.equipo, props.secciones).toLowerCase().includes(q),
+        );
+    }
+    return list;
+});
+
 const totalPendientes = computed(() => {
-    return listaPuntosControl.value.filter((p) => !esConfirmado(p)).length;
+    return puntosBaseFiltrados.value.filter((p) => !esConfirmado(p)).length;
 });
 
 const totalArchivados = computed(() => {
-    return listaPuntosControl.value.filter((p) => esConfirmado(p)).length;
+    return puntosBaseFiltrados.value.filter((p) => esConfirmado(p)).length;
 });
 
 const esquemaActual = computed(() => {
@@ -1388,23 +1448,11 @@ const esCercano = (f) => {
     return diff > 0 && diff < 3 * 86400000;
 };
 const filtrados = computed(() => {
-    let list = listaPuntosControl.value;
+    let list = puntosBaseFiltrados.value;
     if (tabPuntos.value === 'pendientes') {
         list = list.filter((p) => !esConfirmado(p));
     } else {
         list = list.filter((p) => esConfirmado(p));
-    }
-    if (filtroSeccion.value) {
-        list = list.filter((p) => String(p.equipo?.equ_id_sec) === String(filtroSeccion.value));
-    }
-    if (busqueda.value.trim()) {
-        const q = busqueda.value.toLowerCase();
-        list = list.filter(
-            (p) =>
-                p.puc_nombre?.toLowerCase().includes(q) ||
-                p.equipo?.equ_codigo?.toLowerCase().includes(q) ||
-                p.equipo?.equ_titulo?.toLowerCase().includes(q),
-        );
     }
     if (filtroSemaforo.value) {
         list = list.filter((p) => {
@@ -1422,7 +1470,7 @@ const filtrados = computed(() => {
 
 const paginaActual = ref(1);
 const porPagina = 3;
-watch([busqueda, filtroSeccion, filtroSemaforo, tabPuntos], () => {
+watch([busqueda, filtroSeccion, filtroEquipo, filtroSemaforo, tabPuntos], () => {
     paginaActual.value = 1;
 });
 const totalPaginas = computed(() => Math.ceil(filtrados.value.length / porPagina));

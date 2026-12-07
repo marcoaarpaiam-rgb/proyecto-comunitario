@@ -68,13 +68,31 @@
                     </div>
                     <div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <div style="min-width: 240px;">
+                            <div v-if="(secciones || []).length > 0" style="min-width: 195px;">
+                                <SelectBuscable
+                                    v-model="filtroSeccion"
+                                    :options="opcionesSeccionesFiltro"
+                                    size="sm"
+                                    placeholder="Todas las secciones"
+                                    search-placeholder="Filtrar sección..."
+                                />
+                            </div>
+                            <div style="min-width: 245px;">
                                 <SelectBuscable
                                     v-model="equipoFiltro"
                                     :options="opcionesEquiposFiltro"
                                     size="sm"
                                     placeholder="Todos los equipos"
                                     search-placeholder="Buscar equipo..."
+                                />
+                            </div>
+                            <div class="input-group input-group-sm" style="width: 230px;">
+                                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                                <input
+                                    v-model="busqueda"
+                                    type="text"
+                                    class="form-control"
+                                    placeholder="Título, líder o código..."
                                 />
                             </div>
                             <button
@@ -250,10 +268,13 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <div class="d-flex align-items-center gap-1 flex-wrap">
-                                            <span class="bs bp">{{
+                                        <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
+                                            <span class="bs bp font-monospace">{{
                                                 ent.equipo?.equ_codigo
                                             }}</span>
+                                            <span class="badge bg-dark-subtle text-dark border" style="font-size: 0.7rem;">
+                                                Sec. {{ obtenerCodigoSeccion(ent.equipo, secciones) }}
+                                            </span>
                                             <Link
                                                 :href="`/profesor/equipos/${ent.entr_id_equ}/expediente`"
                                                 class="btn btn-xs btn-outline-info py-0 px-2 rounded-pill d-inline-flex align-items-center gap-1"
@@ -263,6 +284,12 @@
                                                 <i class="bi bi-folder2-open"></i>
                                                 <span>Expediente</span>
                                             </Link>
+                                        </div>
+                                        <div class="small fw-semibold text-dark text-truncate" style="max-width: 240px;" :title="ent.equipo?.equ_titulo">
+                                            {{ tituloCortoEquipo(ent.equipo, 46) }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">
+                                            <i class="bi bi-person-badge me-1 text-danger"></i>Líder: <strong>{{ obtenerLiderEquipo(ent.equipo) }}</strong>
                                         </div>
                                     </td>
                                     <td
@@ -511,11 +538,18 @@ import SelectBuscable from "@/Components/SelectBuscable.vue";
 import { Modal } from "bootstrap";
 import { Link } from "@inertiajs/vue3";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import {
+    obtenerLiderEquipo,
+    tituloCortoEquipo,
+    obtenerCodigoSeccion,
+    opcionesEquiposPorSeccion,
+} from "@/utils/equipoContexto";
 
 const props = defineProps({
     entregables: { type: [Array, Object], default: () => [] },
     catalogoPnfi: { type: Array, default: () => [] },
     equipos: { type: Array, default: () => [] },
+    secciones: { type: Array, default: () => [] },
     semestreActivo: { type: [String, Number], default: "Semestre 1" },
 });
 
@@ -526,23 +560,58 @@ const listaEntregables = computed(() => {
 });
 const page = usePage();
 const sidebarOpen = ref(false);
-const opcionesEquiposFiltro = computed(() => [
-    { value: "", label: "Todos los equipos" },
-    ...(props.equipos || []).map((eq) => ({
-        value: eq.equ_id,
-        label: `${eq.equ_codigo} - ${(eq.equ_titulo || "").substring(0, 30)}`,
+const filtroSeccion = ref("");
+const equipoFiltro = ref("");
+const busqueda = ref("");
+const opcionesSeccionesFiltro = computed(() => [
+    { value: "", label: "Todas mis secciones..." },
+    ...(props.secciones || []).map((s) => ({
+        value: s.sec_id,
+        label: `Sección ${s.sec_codigo}`,
+        sublabel: s.trayecto?.tra_nombre || "",
     })),
 ]);
+const opcionesEquiposFiltro = computed(() =>
+    opcionesEquiposPorSeccion(props.equipos, filtroSeccion.value, props.secciones)
+);
+watch(filtroSeccion, (secVal) => {
+    if (secVal && equipoFiltro.value) {
+        const eq = (props.equipos || []).find((e) => String(e.equ_id) === String(equipoFiltro.value));
+        if (eq && String(eq.equ_id_sec) !== String(secVal)) {
+            equipoFiltro.value = "";
+        }
+    }
+});
 const mostrarCatalogo = ref(false);
-const equipoFiltro = ref("");
 const tabEntregables = ref("pendientes"); // "pendientes" | "archivados"
 
+const entregablesBaseFiltrados = computed(() => {
+    let list = listaEntregables.value;
+    if (filtroSeccion.value) {
+        list = list.filter((e) => String(e.equipo?.equ_id_sec) === String(filtroSeccion.value));
+    }
+    if (equipoFiltro.value) {
+        list = list.filter((e) => String(e.entr_id_equ) === String(equipoFiltro.value));
+    }
+    if (busqueda.value.trim()) {
+        const q = busqueda.value.toLowerCase();
+        list = list.filter((e) =>
+            e.entr_nombre_archivo?.toLowerCase().includes(q) ||
+            e.equipo?.equ_codigo?.toLowerCase().includes(q) ||
+            e.equipo?.equ_titulo?.toLowerCase().includes(q) ||
+            obtenerLiderEquipo(e.equipo).toLowerCase().includes(q) ||
+            obtenerCodigoSeccion(e.equipo, props.secciones).toLowerCase().includes(q)
+        );
+    }
+    return list;
+});
+
 const totalPendientes = computed(
-    () => listaEntregables.value.filter((e) => e.entr_aprobado === null).length,
+    () => entregablesBaseFiltrados.value.filter((e) => e.entr_aprobado === null).length,
 );
 
 const totalArchivados = computed(
-    () => listaEntregables.value.filter((e) => e.entr_aprobado !== null).length,
+    () => entregablesBaseFiltrados.value.filter((e) => e.entr_aprobado !== null).length,
 );
 
 const catalogoFiltrado = computed(() => {
@@ -576,21 +645,18 @@ const getEstadoCatalogoEquipo = (cepId, eqId) => {
 };
 
 const entregablesFiltrados = computed(() => {
-    let list = listaEntregables.value;
+    let list = entregablesBaseFiltrados.value;
     if (tabEntregables.value === "pendientes") {
         list = list.filter((e) => e.entr_aprobado === null);
     } else {
         list = list.filter((e) => e.entr_aprobado !== null);
-    }
-    if (equipoFiltro.value) {
-        list = list.filter((e) => e.entr_id_equ == equipoFiltro.value);
     }
     return list;
 });
 
 const paginaActual = ref(1);
 const porPagina = 10;
-watch([tabEntregables, equipoFiltro], () => {
+watch([tabEntregables, equipoFiltro, filtroSeccion, busqueda], () => {
     paginaActual.value = 1;
 });
 const totalPaginas = computed(() => Math.ceil(entregablesFiltrados.value.length / porPagina));

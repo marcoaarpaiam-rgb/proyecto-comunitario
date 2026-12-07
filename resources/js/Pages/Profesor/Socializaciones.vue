@@ -76,6 +76,35 @@
                             Pre-socializaciones y socializaciones finales
                         </p>
                     </div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div v-if="(secciones || []).length > 0" style="min-width: 195px;">
+                            <SelectBuscable
+                                v-model="filtroSeccion"
+                                :options="opcionesSeccionesFiltro"
+                                size="sm"
+                                placeholder="Todas las secciones"
+                                search-placeholder="Filtrar sección..."
+                            />
+                        </div>
+                        <div v-if="(equipos || []).length > 0" style="min-width: 245px;">
+                            <SelectBuscable
+                                v-model="filtroEquipo"
+                                :options="opcionesEquiposFiltro"
+                                size="sm"
+                                placeholder="Todos los equipos"
+                                search-placeholder="Buscar equipo..."
+                            />
+                        </div>
+                        <div class="input-group input-group-sm" style="width: 230px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                            <input
+                                v-model="busqueda"
+                                type="text"
+                                class="form-control"
+                                placeholder="Título, líder o código..."
+                            />
+                        </div>
+                    </div>
                 </div>
 
                 <div v-if="$page.props.flash?.error" class="alert alert-danger py-2 px-3 small mb-3">
@@ -198,16 +227,19 @@
                                     :key="soc.soc_id"
                                 >
                                     <td class="ps-4">
-                                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                                        <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
                                             <button
                                                 type="button"
-                                                class="btn btn-link p-0 text-danger fw-bold text-decoration-none text-start d-flex align-items-center gap-1"
+                                                class="btn btn-link p-0 text-danger fw-bold text-decoration-none text-start d-flex align-items-center gap-1 font-monospace"
                                                 @click="abrirDetalleEquipo(soc)"
                                                 title="Ver todas las opciones del equipo"
                                             >
                                                 <i class="bi bi-box-arrow-up-right small"></i>
                                                 <span>{{ soc.equipo?.equ_codigo }}</span>
                                             </button>
+                                            <span class="badge bg-dark-subtle text-dark border" style="font-size: 0.7rem;">
+                                                Sec. {{ obtenerCodigoSeccion(soc.equipo, secciones) }}
+                                            </span>
                                             <Link
                                                 v-if="soc.equipo?.equ_id"
                                                 :href="`/profesor/equipos/${soc.equipo.equ_id}/expediente`"
@@ -219,8 +251,11 @@
                                                 <span>Expediente</span>
                                             </Link>
                                         </div>
-                                        <div class="small text-muted text-truncate" style="max-width: 170px;" :title="soc.equipo?.equ_titulo">
-                                            {{ soc.equipo?.equ_titulo || 'Proyecto PST' }}
+                                        <div class="small fw-semibold text-dark text-truncate" style="max-width: 240px;" :title="soc.equipo?.equ_titulo">
+                                            {{ tituloCortoEquipo(soc.equipo, 46) }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">
+                                            <i class="bi bi-person-badge me-1 text-danger"></i>Líder: <strong>{{ obtenerLiderEquipo(soc.equipo) }}</strong>
                                         </div>
                                     </td>
                                     <td>
@@ -1141,6 +1176,12 @@ import { Link } from "@inertiajs/vue3";
 import SelectBuscableEquipo from "@/Components/SelectBuscableEquipo.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import {
+    obtenerLiderEquipo,
+    tituloCortoEquipo,
+    obtenerCodigoSeccion,
+    opcionesEquiposPorSeccion,
+} from "@/utils/equipoContexto";
 
 const props = defineProps({
     socializaciones: { type: [Array, Object], default: () => [] },
@@ -1299,14 +1340,60 @@ const iniciales = computed(() => {
 });
 const seccionSeleccionadaModal = ref("");
 const moduloActivo = ref("pre_socializacion"); // "pre_socializacion" | "socializacion_final"
+const filtroSeccion = ref("");
+const filtroEquipo = ref("");
+const busqueda = ref("");
+
+const opcionesSeccionesFiltro = computed(() => [
+    { value: "", label: "Todas mis secciones..." },
+    ...(props.secciones || []).map((sec) => ({
+        value: sec.sec_id,
+        label: `Sección ${sec.sec_codigo}`,
+        sublabel: sec.trayecto?.tra_nombre || "",
+    })),
+]);
+
+const opcionesEquiposFiltro = computed(() =>
+    opcionesEquiposPorSeccion(props.equipos, filtroSeccion.value, props.secciones)
+);
+
+watch(filtroSeccion, (secVal) => {
+    if (secVal && filtroEquipo.value) {
+        const eq = (props.equipos || []).find((e) => String(e.equ_id) === String(filtroEquipo.value));
+        if (eq && String(eq.equ_id_sec) !== String(secVal)) {
+            filtroEquipo.value = "";
+        }
+    }
+});
+
+const listaBaseFiltrada = computed(() => {
+    let list = listaSocializaciones.value;
+    if (filtroSeccion.value) {
+        list = list.filter((s) => String(s.equipo?.equ_id_sec) === String(filtroSeccion.value));
+    }
+    if (filtroEquipo.value) {
+        list = list.filter((s) => String(s.soc_id_equ) === String(filtroEquipo.value));
+    }
+    if (busqueda.value.trim()) {
+        const q = busqueda.value.toLowerCase();
+        list = list.filter((s) =>
+            s.equipo?.equ_codigo?.toLowerCase().includes(q) ||
+            s.equipo?.equ_titulo?.toLowerCase().includes(q) ||
+            obtenerLiderEquipo(s.equipo).toLowerCase().includes(q) ||
+            obtenerCodigoSeccion(s.equipo, props.secciones).toLowerCase().includes(q) ||
+            s.soc_lugar?.toLowerCase().includes(q)
+        );
+    }
+    return list;
+});
 
 const totalPreSoc = computed(() =>
-    (props.socializaciones || []).filter(
+    listaBaseFiltrada.value.filter(
         (s) => s.tipo_socializacion?.tso_orden === 1 || s.soc_id_tso == 1
     ).length
 );
 const totalSocFinal = computed(() =>
-    (props.socializaciones || []).filter(
+    listaBaseFiltrada.value.filter(
         (s) => s.tipo_socializacion?.tso_orden === 2 || s.soc_id_tso == 2
     ).length
 );
@@ -1434,7 +1521,7 @@ const estaEvaluada = (soc) => {
 };
 
 const listaPorModulo = computed(() => {
-    let list = listaSocializaciones.value;
+    let list = listaBaseFiltrada.value;
     if (moduloActivo.value === "pre_socializacion") {
         return list.filter((s) => s.tipo_socializacion?.tso_orden === 1 || s.soc_id_tso == 1);
     } else {
@@ -1462,7 +1549,7 @@ const socializacionesFiltradas = computed(() => {
 
 const paginaActual = ref(1);
 const porPagina = 3;
-watch([tabSocializaciones, moduloActivo], () => {
+watch([tabSocializaciones, moduloActivo, filtroSeccion, filtroEquipo, busqueda], () => {
     paginaActual.value = 1;
 });
 const totalPaginas = computed(() => Math.ceil(socializacionesFiltradas.value.length / porPagina));

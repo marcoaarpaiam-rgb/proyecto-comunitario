@@ -6,12 +6,15 @@
                 <div class="fw-bold">{{ plantilla.titulo }}</div>
                 <div class="small text-white-50">{{ plantilla.subtitulo }}</div>
             </div>
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
                 <span v-if="plantilla.puntaje_max_grupal > 0" class="badge bg-primary fs-6 px-3 py-2">
                     Grupal: {{ subtotalGrupal.toFixed(2) }} / {{ Number(plantilla.puntaje_max_grupal).toFixed(2) }}
                 </span>
                 <span class="badge bg-warning text-dark fs-6 px-3 py-2">
                     Escala planilla: {{ Number(plantilla.puntaje_max_total).toFixed(2) }} pts
+                </span>
+                <span v-if="!plantilla.es_autoevaluacion" class="badge fs-6 px-3 py-2" :class="nivelLogroInstrumento.badgeClass">
+                    Prom. {{ promedio20Equipo.toFixed(2) }}/20 &bull; {{ nivelLogroInstrumento.valor }}
                 </span>
             </div>
         </div>
@@ -285,6 +288,7 @@
 
 <script setup>
 import { ref, computed, watch } from "vue";
+import { calcularNivelLogro } from "@/utils/nivelLogro";
 
 const props = defineProps({
     plantilla: { type: Object, default: null },
@@ -386,6 +390,18 @@ const nota20Estudiante = (uid) => {
     return Math.min(20, Math.round(((totalEstudiantePlanilla(uid) / maxTot) * 20) * 100) / 100);
 };
 
+const promedio20Equipo = computed(() => {
+    if (!integrantesFiltrados.value.length) {
+        const maxG = Number(props.plantilla?.puntaje_max_grupal || props.plantilla?.puntaje_max_total || 20);
+        return maxG > 0 ? Math.min(20, Math.round(((subtotalGrupal.value / maxG) * 20) * 100) / 100) : 0;
+    }
+    const notas = integrantesFiltrados.value.map((est) => nota20Estudiante(est.usu_id));
+    const sum = notas.reduce((a, b) => a + b, 0);
+    return Math.round((sum / notas.length) * 100) / 100;
+});
+
+const nivelLogroInstrumento = computed(() => calcularNivelLogro(promedio20Equipo.value));
+
 const emitirCambio = () => {
     const calif20 = {};
     const obsInd = {};
@@ -404,6 +420,8 @@ const emitirCambio = () => {
         respuestas_grupales: { ...respGrupales.value },
         respuestas_individuales: indivPayload,
         subtotal_grupal: subtotalGrupal.value,
+        promedio_20: promedio20Equipo.value,
+        nivel_logro_calculado: nivelLogroInstrumento.value.valor,
         calificaciones_20: calif20,
         observaciones_individuales: obsInd,
     });

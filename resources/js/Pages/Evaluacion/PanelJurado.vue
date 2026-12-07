@@ -143,7 +143,7 @@
 
         <!-- ── CONTENIDO PRINCIPAL ── -->
         <main v-else class="container py-4 flex-grow-1">
-            <!-- Alertas Flash -->
+            <!-- Alertas Flash y Errores de Validación -->
             <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show p-3 rounded-4 shadow-sm mb-4 border-2 border-success d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
                 <div>
                     <i class="bi bi-check-circle-fill me-2 fs-5"></i>
@@ -151,11 +151,18 @@
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <a
-                        :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=relleno`"
+                        :href="urlPlanillaBlanco"
                         target="_blank"
-                        class="btn btn-sm btn-success fw-bold rounded-pill px-3"
+                        class="btn btn-sm btn-outline-dark fw-semibold rounded-pill px-3"
                     >
-                        <i class="bi bi-file-earmark-check-fill me-1"></i>Descargar PDF Relleno
+                        <i class="bi bi-file-earmark-pdf me-1"></i>Planilla en Blanco
+                    </a>
+                    <a
+                        :href="urlPlanillaRellena"
+                        target="_blank"
+                        class="btn btn-sm btn-success fw-bold rounded-pill px-3 shadow-sm"
+                    >
+                        <i class="bi bi-file-earmark-check-fill me-1"></i>Descargar Planilla Rellena (PDF)
                     </a>
                     <button type="button" class="btn-close position-static" data-bs-dismiss="alert"></button>
                 </div>
@@ -165,11 +172,17 @@
                 <span class="fw-bold">{{ $page.props.flash.error }}</span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
+            <div v-if="Object.keys($page.props.errors || {}).length > 0" class="alert alert-danger rounded-4 shadow-sm mb-4 border-2 border-danger p-3" role="alert">
+                <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill me-2"></i>No se pudo guardar la evaluación:</div>
+                <ul class="mb-0 small ps-3">
+                    <li v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</li>
+                </ul>
+            </div>
 
             <!-- ════════════════════════════════════════════════════════════ -->
             <!-- PESTAÑA 1: DATOS DEL GRUPO Y PROYECTO EVALUADO -->
             <!-- ════════════════════════════════════════════════════════════ -->
-            <section v-if="tabActiva === 'datos'" class="animate-fadeIn">
+            <section v-show="tabActiva === 'datos'" class="animate-fadeIn">
                 <div class="row g-4">
                     <!-- Ficha Técnica Principal -->
                     <div class="col-lg-8">
@@ -305,7 +318,7 @@
             <!-- ════════════════════════════════════════════════════════════ -->
             <!-- PESTAÑA 2: HISTORIAL ACADÉMICO DEL GRUPO -->
             <!-- ════════════════════════════════════════════════════════════ -->
-            <section v-if="tabActiva === 'historial'" class="animate-fadeIn">
+            <section v-show="tabActiva === 'historial'" class="animate-fadeIn">
                 <div class="row g-4">
                     <!-- Calificaciones Acumuladas Semestre 1 y 2 -->
                     <div class="col-12">
@@ -437,7 +450,7 @@
             <!-- ════════════════════════════════════════════════════════════ -->
             <!-- PESTAÑA 3: EXPEDIENTE INDIVIDUAL POR ESTUDIANTE -->
             <!-- ════════════════════════════════════════════════════════════ -->
-            <section v-if="tabActiva === 'expediente'" class="animate-fadeIn">
+            <section v-show="tabActiva === 'expediente'" class="animate-fadeIn">
                 <div class="alert alert-dark p-3 rounded-4 mb-4 d-flex align-items-center justify-content-between border-0 shadow-sm">
                     <div>
                         <i class="bi bi-person-lines-fill text-danger me-2 fs-5"></i>
@@ -618,7 +631,7 @@
             <!-- ════════════════════════════════════════════════════════════ -->
             <!-- PESTAÑA 4: FORMULARIO DE CALIFICACIÓN DE SOCIALIZACIÓN -->
             <!-- ════════════════════════════════════════════════════════════ -->
-            <section v-if="tabActiva === 'evaluacion'" class="animate-fadeIn">
+            <section v-show="tabActiva === 'evaluacion'" class="animate-fadeIn">
                 <div class="row justify-content-center">
                     <div class="col-lg-10">
                         <div class="card border-0 shadow-lg rounded-4 bg-white overflow-hidden">
@@ -633,19 +646,19 @@
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <a
                                             v-if="equipo?.equ_id"
-                                            :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=blanco`"
+                                            :href="urlPlanillaBlanco"
                                             target="_blank"
                                             class="btn btn-outline-light btn-sm rounded-pill px-3"
                                         >
                                             <i class="bi bi-file-earmark-pdf me-1"></i>Planilla PDF en Blanco
                                         </a>
                                         <a
-                                            v-if="equipo?.equ_id"
-                                            :href="`/evaluacion-jurado/${token}/planilla-pdf?actor=${formCalif.rol_evaluador}&codigo=${plantillaActivaRol?.codigo || ''}&modo=relleno`"
+                                            v-if="equipo?.equ_id && tienePlanillaRellenaDisponible"
+                                            :href="urlPlanillaRellena"
                                             target="_blank"
-                                            class="btn btn-outline-warning btn-sm rounded-pill px-3"
+                                            class="btn btn-warning text-dark fw-bold btn-sm rounded-pill px-3 shadow-sm"
                                         >
-                                            <i class="bi bi-file-earmark-check me-1"></i>Planilla Rellena PDF
+                                            <i class="bi bi-file-earmark-check-fill me-1"></i>Descargar Planilla Rellena (PDF)
                                         </a>
                                         <div class="bg-black p-3 rounded-4 border border-secondary text-end font-monospace text-warning shadow-sm">
                                             <small class="d-block text-white-50" style="font-size: 0.72rem; letter-spacing: 0.5px;">PROMEDIO DEL EQUIPO</small>
@@ -712,8 +725,8 @@
                                         :key="formCalif.rol_evaluador + '-' + (previoInstrumentoRol?.updated_at || 'new')"
                                         :plantilla="plantillaActivaRol"
                                         :integrantes="integrantes_detalles"
-                                        :respuestas-grupales-iniciales="previoInstrumentoRol?.einst_respuestas_grupales || {}"
-                                        :respuestas-individuales-iniciales="previoInstrumentoRol?.einst_respuestas_individuales || {}"
+                                        :respuestas-grupales-iniciales="respuestasGrupalesInicialesEstables"
+                                        :respuestas-individuales-iniciales="respuestasIndividualesInicialesEstables"
                                         :readonly="acta_cerrada"
                                         @change="onInstrumentoRolChange"
                                     />
@@ -850,9 +863,24 @@
                                 </h5>
 
                                 <div class="row g-3 mb-4">
-                                    <div class="col-md-6">
-                                        <label class="form-label fw-bold text-dark small">Nivel de Logro Institucional <span class="text-danger">*</span></label>
-                                        <SelectBuscable v-model="formCalif.nivel_logro_cualitativo" :options="opcionesNivelLogroJurado" placeholder="Nivel de logro..." />
+                                    <div class="col-md-8">
+                                        <label class="form-label fw-bold text-dark small d-block">
+                                            Nivel de Logro Institucional <span class="badge bg-dark-subtle text-dark border ms-1">Cálculo Automático</span>
+                                        </label>
+                                        <div class="p-3 rounded-3 border bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="badge fs-6 px-3 py-2" :class="nivelLogroInfo.badgeClass">
+                                                    {{ nivelLogroInfo.valor }}
+                                                </span>
+                                                <span class="small fw-semibold text-dark">({{ nivelLogroInfo.rango }})</span>
+                                            </div>
+                                            <span class="small text-muted font-monospace">
+                                                Promedio calculado: <strong>{{ promedioCalculado }} / 20.00 pts</strong>
+                                            </span>
+                                        </div>
+                                        <div class="form-text small">
+                                            Se actualiza automáticamente en tiempo real según los puntajes asignados en los indicadores (escala oficial PST 2018).
+                                        </div>
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label fw-bold text-dark small">
@@ -871,8 +899,34 @@
                                     </div>
                                 </div>
 
+                                <!-- Banner Directo de Descarga PDF tras Guardar -->
+                                <div v-if="tienePlanillaRellenaDisponible" class="alert alert-success border-2 border-success rounded-4 p-3 mt-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div>
+                                        <div class="fw-bold text-dark">
+                                            <i class="bi bi-check-circle-fill text-success me-1"></i>Evaluación guardada y lista para respaldo oficial
+                                        </div>
+                                        <div class="small text-muted">Puede descargar la planilla rellena con las calificaciones consignadas o la versión en blanco.</div>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <a
+                                            :href="urlPlanillaBlanco"
+                                            target="_blank"
+                                            class="btn btn-outline-secondary btn-sm fw-semibold rounded-pill px-3"
+                                        >
+                                            <i class="bi bi-file-earmark-pdf me-1"></i>Planilla en Blanco (PDF)
+                                        </a>
+                                        <a
+                                            :href="urlPlanillaRellena"
+                                            target="_blank"
+                                            class="btn btn-success btn-sm fw-bold rounded-pill px-3 shadow-sm"
+                                        >
+                                            <i class="bi bi-file-earmark-check-fill me-1"></i>Descargar Planilla Rellena (PDF)
+                                        </a>
+                                    </div>
+                                </div>
+
                                 <!-- Botón de Consignación -->
-                                <div class="d-grid mt-4">
+                                <div class="d-grid mt-3">
                                     <button
                                         type="submit"
                                         class="btn btn-danger btn-lg py-3 fw-bold rounded-pill shadow fs-5"
@@ -900,10 +954,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { router } from '@inertiajs/vue3';
 import SelectBuscable from '@/Components/SelectBuscable.vue';
 import InstrumentoEvaluacionForm from '@/Components/InstrumentoEvaluacionForm.vue';
+import { calcularNivelLogro } from '@/utils/nivelLogro';
 
 const props = defineProps({
     token: String,
@@ -973,6 +1028,7 @@ const tabActiva = ref('evaluacion');
 const puntosControl = computed(() => props.puntos_control || []);
 const estudianteSeleccionado = ref(props.integrantes_detalles?.[0] || null);
 const loadingSubmit = ref(false);
+const guardadaEnSesion = ref(false);
 
 // Cuenta regresiva de 12 horas en vivo
 const segundosRestantes = ref(props.minutos_restantes * 60);
@@ -1022,18 +1078,25 @@ const obsIniciales = {};
 });
 
 const primerEvalToken = props.evaluaciones_token?.[0] || null;
+const rolInicial = primerEvalToken?.rol_evaluador || 'jurado';
+const instInicial = (props.instrumentos_previos || []).find((i) => i.einst_actor === rolInicial) || null;
+let borradorInit = null;
+try {
+    const rawInit = sessionStorage.getItem(`siscon_jurado_borrador_${props.token}_${rolInicial}`);
+    borradorInit = rawInit ? JSON.parse(rawInit) : null;
+} catch {}
 
 const formCalif = ref({
-    rol_evaluador: primerEvalToken?.rol_evaluador || 'jurado',
+    rol_evaluador: rolInicial,
     codigo_instrumento: '',
-    nombre_evaluador: primerEvalToken?.nombre_evaluador || '',
-    cedula_evaluador: primerEvalToken?.cedula_evaluador || '',
-    institucion_evaluador: primerEvalToken?.institucion_evaluador || '',
+    nombre_evaluador: primerEvalToken?.nombre_evaluador || instInicial?.einst_nombre_evaluador || borradorInit?.nombre_evaluador || '',
+    cedula_evaluador: primerEvalToken?.cedula_evaluador || instInicial?.einst_cedula_evaluador || borradorInit?.cedula_evaluador || '',
+    institucion_evaluador: primerEvalToken?.institucion_evaluador || instInicial?.einst_cargo_institucion || borradorInit?.institucion_evaluador || '',
     calificaciones: califIniciales,
     observaciones_individuales: obsIniciales,
     respuestas_grupales: {},
     respuestas_individuales: {},
-    observacion_cualitativa: primerEvalToken?.observacion_general || '',
+    observacion_cualitativa: primerEvalToken?.observacion_general || instInicial?.einst_observaciones || borradorInit?.observacion_cualitativa || '',
     nivel_logro_cualitativo: primerEvalToken?.nivel_logro || 'Logrado con Excelencia',
 });
 
@@ -1047,12 +1110,71 @@ const previoInstrumentoRol = computed(() => {
     return (props.instrumentos_previos || []).find((i) => i.einst_codigo_instrumento === cod) || null;
 });
 
+const claveBorradorStorage = (rol) => `siscon_jurado_borrador_${props.token}_${rol}`;
+const leerBorradorStorage = (rol) => {
+    try {
+        const raw = sessionStorage.getItem(claveBorradorStorage(rol));
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+};
+const guardarBorradorStorage = () => {
+    try {
+        sessionStorage.setItem(claveBorradorStorage(formCalif.value.rol_evaluador), JSON.stringify({
+            nombre_evaluador: formCalif.value.nombre_evaluador,
+            cedula_evaluador: formCalif.value.cedula_evaluador,
+            institucion_evaluador: formCalif.value.institucion_evaluador,
+            observacion_cualitativa: formCalif.value.observacion_cualitativa,
+            respuestas_grupales: formCalif.value.respuestas_grupales,
+            respuestas_individuales: formCalif.value.respuestas_individuales,
+            calificaciones: formCalif.value.calificaciones,
+            observaciones_individuales: formCalif.value.observaciones_individuales,
+        }));
+    } catch {
+        // Ignorar si sessionStorage no está disponible
+    }
+};
+
+// Referencias estables para evitar reinicios de InstrumentoEvaluacionForm al cambiar de pestaña
+const borradorActivo = computed(() => leerBorradorStorage(formCalif.value.rol_evaluador));
+const objVacio = {};
+const respuestasGrupalesInicialesEstables = computed(() => {
+    if (previoInstrumentoRol.value?.einst_respuestas_grupales && Object.keys(previoInstrumentoRol.value.einst_respuestas_grupales).length > 0) {
+        return previoInstrumentoRol.value.einst_respuestas_grupales;
+    }
+    return borradorActivo.value?.respuestas_grupales || objVacio;
+});
+const respuestasIndividualesInicialesEstables = computed(() => {
+    if (previoInstrumentoRol.value?.einst_respuestas_individuales && Object.keys(previoInstrumentoRol.value.einst_respuestas_individuales).length > 0) {
+        return previoInstrumentoRol.value.einst_respuestas_individuales;
+    }
+    return borradorActivo.value?.respuestas_individuales || objVacio;
+});
+
+const tienePlanillaRellenaDisponible = computed(() => {
+    if (guardadaEnSesion.value) return true;
+    if (previoInstrumentoRol.value) return true;
+    return (props.evaluaciones_token || []).some((e) => e.rol_evaluador === formCalif.value.rol_evaluador);
+});
+
+const urlPlanillaBlanco = computed(() => {
+    const cod = encodeURIComponent(plantillaActivaRol.value?.codigo || '');
+    return `/evaluacion-jurado/${props.token}/planilla-pdf?actor=${formCalif.value.rol_evaluador}&codigo=${cod}&modo=blanco`;
+});
+
+const urlPlanillaRellena = computed(() => {
+    const cod = encodeURIComponent(plantillaActivaRol.value?.codigo || '');
+    return `/evaluacion-jurado/${props.token}/planilla-pdf?actor=${formCalif.value.rol_evaluador}&codigo=${cod}&modo=relleno`;
+});
+
 const onInstrumentoRolChange = (data) => {
     formCalif.value.codigo_instrumento = plantillaActivaRol.value?.codigo || '';
     formCalif.value.respuestas_grupales = data.respuestas_grupales || {};
     formCalif.value.respuestas_individuales = data.respuestas_individuales || {};
     formCalif.value.calificaciones = data.calificaciones_20 || formCalif.value.calificaciones;
     formCalif.value.observaciones_individuales = data.observaciones_individuales || formCalif.value.observaciones_individuales;
+    guardarBorradorStorage();
 };
 
 const promedioCalculado = computed(() => {
@@ -1060,6 +1182,20 @@ const promedioCalculado = computed(() => {
     if (!notas.length) return '0.00';
     const suma = notas.reduce((acc, curr) => acc + (parseFloat(curr) || 0), 0);
     return (suma / notas.length).toFixed(2);
+});
+
+const nivelLogroInfo = computed(() => calcularNivelLogro(parseFloat(promedioCalculado.value)));
+watch(nivelLogroInfo, (info) => {
+    formCalif.value.nivel_logro_cualitativo = info.valor;
+}, { immediate: true });
+
+watch(() => [
+    formCalif.value.nombre_evaluador,
+    formCalif.value.cedula_evaluador,
+    formCalif.value.institucion_evaluador,
+    formCalif.value.observacion_cualitativa,
+], () => {
+    guardarBorradorStorage();
 });
 
 const consignarCalificacion = () => {
@@ -1073,10 +1209,16 @@ const consignarCalificacion = () => {
         return;
     }
 
+    formCalif.value.nivel_logro_cualitativo = nivelLogroInfo.value.valor;
     loadingSubmit.value = true;
     router.post(`/evaluacion-jurado/${props.token}/calificar`, formCalif.value, {
+        preserveScroll: true,
         onSuccess: () => {
             loadingSubmit.value = false;
+            guardadaEnSesion.value = true;
+            try {
+                sessionStorage.removeItem(claveBorradorStorage(formCalif.value.rol_evaluador));
+            } catch {}
         },
         onError: () => {
             loadingSubmit.value = false;

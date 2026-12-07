@@ -1022,12 +1022,56 @@ class LiderController extends Controller
         return app(\App\Http\Controllers\Coordinador\EquipoController::class)->generarPaqueteCierre($equipo->equ_id);
     }
 
+    private function verificarPermisoAutoevaluacion(\App\Models\Equipo $equipo, ?int $usuId = null): array
+    {
+        $preSoc = \App\Models\Socializacion::where('soc_id_equ', $equipo->equ_id)
+            ->where('soc_status', true)
+            ->whereHas('tipoSocializacion', fn($q) => $q->where('tso_orden', 1))
+            ->latest('soc_id')
+            ->first();
+
+        if (!$preSoc || !$preSoc->soc_apto) {
+            return [
+                false,
+                'Autoevaluación bloqueada: El docente aún no ha aprobado la Pre-socialización (condición Apto) del equipo.',
+            ];
+        }
+
+        if ($usuId) {
+            $integSoc = \App\Models\IntegranteSocializacion::where('iso_id_soc', $preSoc->soc_id)
+                ->where('iso_id_usu', $usuId)
+                ->first();
+            if ($integSoc && $integSoc->iso_avanza === false) {
+                return [
+                    false,
+                    'Autoevaluación bloqueada: Tu condición individual en la Pre-socialización figura como No Avanza a Socialización Final.',
+                ];
+            }
+        }
+
+        $socFinal = \App\Models\Socializacion::where('soc_id_equ', $equipo->equ_id)
+            ->where('soc_status', true)
+            ->whereHas('tipoSocializacion', fn($q) => $q->where('tso_orden', 2))
+            ->exists();
+
+        if (!$socFinal) {
+            return [
+                false,
+                'Autoevaluación bloqueada: La Socialización Final del equipo aún no ha sido habilitada/programada por el docente.',
+            ];
+        }
+
+        return [true, null];
+    }
+
     public function autoevaluacion()
     {
         $equipo = $this->getEquipo();
         if (!$equipo) {
             return redirect()->route('lider.dashboard')->with('error', 'No tienes un equipo activo asignado.');
         }
+
+        [$autoevaluacionHabilitada, $motivoBloqueoAutoevaluacion] = $this->verificarPermisoAutoevaluacion($equipo, auth()->id());
 
         $trayecto = max(1, min(4, (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1))));
         $instSvc = app(\App\Services\InstrumentosPstService::class);
@@ -1056,20 +1100,22 @@ class LiderController extends Controller
         }
 
         return Inertia::render('Lider/Autoevaluacion', [
-            'equipo'              => $equipo,
-            'proyecto'            => $proyecto,
-            'trayecto'            => $trayecto,
-            'plantilla'           => $plantilla,
-            'integrantes'         => $equipo->integrantes->map(fn($i) => [
+            'equipo'                     => $equipo,
+            'proyecto'                   => $proyecto,
+            'trayecto'                   => $trayecto,
+            'plantilla'                  => $plantilla,
+            'integrantes'                => $equipo->integrantes->map(fn($i) => [
                 'usu_id'          => $i->ein_id_usu,
                 'cedula'          => $i->usuario?->usu_cedula,
                 'nombre_completo' => trim(($i->usuario?->usu_primer_nombre ?? '') . ' ' . ($i->usuario?->usu_primer_apellido ?? '')),
                 'es_lider'        => (bool) $i->ein_es_lider,
             ])->values(),
-            'respuestasGuardadas' => $respuestasGuardadas,
-            'consolidado100'      => $consolidado100,
-            'actaCerrada'         => $equipo->estaCerradoPorActa(),
-            'plantillasPdf'       => $instSvc->listarPlantillasDelTrayecto($trayecto),
+            'respuestasGuardadas'        => $respuestasGuardadas,
+            'consolidado100'             => $consolidado100,
+            'actaCerrada'                => $equipo->estaCerradoPorActa(),
+            'autoevaluacionHabilitada'   => $autoevaluacionHabilitada,
+            'motivoBloqueoAutoevaluacion'=> $motivoBloqueoAutoevaluacion,
+            'plantillasPdf'              => $instSvc->listarPlantillasDelTrayecto($trayecto),
         ]);
     }
 
@@ -1078,6 +1124,11 @@ class LiderController extends Controller
         $equipo = $this->getEquipo();
         if (!$equipo || !$equipo->proyectoComunidad) {
             return back()->withErrors(['equipo' => 'El equipo aún no tiene un proyecto comunitario vinculado.']);
+        }
+
+        [$autoevaluacionHabilitada, $motivoBloqueo] = $this->verificarPermisoAutoevaluacion($equipo, auth()->id());
+        if (!$autoevaluacionHabilitada) {
+            return back()->withErrors(['error' => $motivoBloqueo]);
         }
 
         if ($equipo->estaCerradoPorActa()) {

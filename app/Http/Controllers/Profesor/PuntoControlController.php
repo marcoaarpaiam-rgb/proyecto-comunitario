@@ -45,6 +45,7 @@ class PuntoControlController extends Controller
         $puntos = PuntoControl::whereIn('puc_id_equ', $equipos->pluck('equ_id'))
             ->where('puc_status', true)
             ->with([
+                'equipo.seccion',
                 'equipo.integrantes.usuario',
                 'trayecto',
                 'seguimientos.asistencias.usuario',
