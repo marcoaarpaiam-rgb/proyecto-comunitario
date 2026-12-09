@@ -315,23 +315,72 @@
                     <div class="col-md-7">
                         <div
                             v-if="esProfesor && equipo.proyecto_comunidad && !equipo.proyecto_comunidad.pco_comunidad_aprobada && equipo.proyecto_comunidad.pco_id_com"
-                            class="alert alert-warning border-warning shadow-sm mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2"
+                            class="alert alert-warning border-warning shadow-sm mb-3"
                         >
-                            <div>
-                                <div class="fw-bold">
-                                    <i class="bi bi-hourglass-split me-1"></i>Postulación Comunitaria Pendiente de Aprobación Docente
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div>
+                                    <div class="fw-bold">
+                                        <i class="bi bi-hourglass-split me-1"></i>Postulación Comunitaria Pendiente de Aprobación Docente
+                                    </div>
+                                    <div class="small">
+                                        El equipo postuló la comunidad <strong>{{ equipo.proyecto_comunidad.comunidad?.com_nombre }}</strong>. Apruébala para desbloquear entregables y Carta de Presentación.
+                                    </div>
                                 </div>
-                                <div class="small">
-                                    El equipo postuló la comunidad <strong>{{ equipo.proyecto_comunidad.comunidad?.com_nombre }}</strong>. Apruébala para desbloquear entregables y Carta de Presentación.
+                                <button
+                                    type="button"
+                                    class="btn btn-success btn-sm fw-bold rounded-pill px-3"
+                                    @click="router.post(`/profesor/equipos/${equipo.equ_id}/aprobar-comunidad`, {}, { preserveScroll: true })"
+                                >
+                                    <i class="bi bi-check2-circle me-1"></i>Aprobar Postulación
+                                </button>
+                            </div>
+
+                            <!-- Radar de la Comunidad antes de aprobar -->
+                            <div class="mt-2 pt-2 border-top border-warning-subtle small">
+                                <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                    <span class="fw-bold text-dark">
+                                        <i class="bi bi-radar text-danger me-1"></i>Radar de la Comunidad
+                                    </span>
+                                    <span v-if="loadingRadarExp" class="spinner-border spinner-border-sm text-danger"></span>
+                                    <span v-else-if="radarExpLista.length === 0 && radarExp" class="badge bg-success">
+                                        Sin proyectos previos registrados en esta comunidad
+                                    </span>
+                                    <span v-else-if="radarExpLista.length > 0" class="badge bg-dark">
+                                        {{ radarExpLista.length }} proyecto(s) previo(s)
+                                    </span>
+                                </div>
+                                <div v-if="radarExpLista.length > 0" class="table-responsive mt-1">
+                                    <table class="table table-sm table-bordered mb-0 bg-white">
+                                        <thead class="table-light" style="font-size: 0.72rem;">
+                                            <tr>
+                                                <th>Código / Título</th>
+                                                <th>Tipo / Modalidad</th>
+                                                <th>Trayecto / Sec.</th>
+                                                <th class="text-center">Estatus</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody style="font-size: 0.78rem;">
+                                            <tr
+                                                v-for="rp in radarExpLista"
+                                                :key="rp.pco_id"
+                                                :class="{ 'table-warning': Number(rp.pco_id_tpr) === Number(equipo.proyecto_comunidad?.pco_id_tpr) }"
+                                            >
+                                                <td>
+                                                    <span class="fw-bold font-monospace text-danger">{{ rp.equ_codigo }}</span> — {{ rp.equ_titulo }}
+                                                </td>
+                                                <td>
+                                                    {{ rp.tipo_proyecto || '—' }} ({{ rp.modalidad || 'Nuevo' }})
+                                                    <span v-if="Number(rp.pco_id_tpr) === Number(equipo.proyecto_comunidad?.pco_id_tpr)" class="badge bg-danger ms-1">Mismo Tipo</span>
+                                                </td>
+                                                <td>{{ rp.trayecto || '—' }} / {{ rp.seccion || '—' }}</td>
+                                                <td class="text-center">
+                                                    <span class="badge bg-secondary">{{ rp.estatus_nombre || 'Activo' }}</span>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
-                            <button
-                                type="button"
-                                class="btn btn-success btn-sm fw-bold rounded-pill px-3"
-                                @click="router.post(`/profesor/equipos/${equipo.equ_id}/aprobar-comunidad`, {}, { preserveScroll: true })"
-                            >
-                                <i class="bi bi-check2-circle me-1"></i>Aprobar Postulación
-                            </button>
                         </div>
 
                         <div class="sc mb-3" v-if="equipo.proyecto_comunidad">
@@ -1247,7 +1296,7 @@
     </div>
 </template>
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { Link } from "@inertiajs/vue3";
 import SemaforoEquipo from "@/Components/SemaforoEquipo.vue";
@@ -1444,6 +1493,30 @@ const getEtiquetaSemaforo = (tipo) => {
             return tipo;
     }
 };
+
+const radarExp = ref(null);
+const loadingRadarExp = ref(false);
+const radarExpLista = computed(() => [
+    ...(radarExp.value?.proyectos_activos || []),
+    ...(radarExp.value?.proyectos_culminados || []),
+]);
+
+onMounted(async () => {
+    const pco = props.equipo?.proyecto_comunidad;
+    if (esProfesor.value && pco && !pco.pco_comunidad_aprobada && pco.pco_id_com) {
+        loadingRadarExp.value = true;
+        try {
+            const res = await window.axios.get(`/api/comunidades/${pco.pco_id_com}/radar-proyectos`, {
+                params: { equipo_id: props.equipo.equ_id, titulo: props.equipo.equ_titulo || "" },
+            });
+            radarExp.value = res.data;
+        } catch {
+            radarExp.value = null;
+        } finally {
+            loadingRadarExp.value = false;
+        }
+    }
+});
 
 const getSignificadoSemaforo = (tipo) => {
     switch (tipo) {

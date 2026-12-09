@@ -126,9 +126,11 @@ class ComunidadController extends Controller
             ->where('pco_status', true)
             ->with([
                 'equipo.seccion.trayecto',
+                'equipo.trayecto',
                 'equipo.integrantes.usuario',
                 'tipoProyecto',
                 'modalidad',
+                'resultadoProyecto.estadoProyecto',
             ]);
 
         if ($equipoIdExcluir) {
@@ -150,10 +152,26 @@ class ComunidadController extends Controller
             $lider = $eq->integrantes->firstWhere('ein_es_lider', true)?->usuario;
             $nombreLider = $lider ? "{$lider->usu_primer_nombre} {$lider->usu_primer_apellido}" : null;
 
-            // Verificar si el proyecto ya fue culminado
+            // Verificar si el proyecto ya fue culminado o tiene estado final registrado
             $envioRepo = \Illuminate\Support\Facades\DB::table('envio_repositorio')->where('enr_id_equ', $eq->equ_id)->first();
             $actaFinal = \Illuminate\Support\Facades\DB::table('actas_finales_trayecto')->where('id_proyecto', $p->pco_id)->first();
-            $esCulminado = (bool) $envioRepo || ($actaFinal && $actaFinal->cerrada);
+            $estadoProy = $p->resultadoProyecto?->estadoProyecto?->epr_nombre;
+            $estLower = mb_strtolower((string) $estadoProy, 'UTF-8');
+            $esCulminado = (bool) $envioRepo || ($actaFinal && $actaFinal->cerrada) || str_contains($estLower, 'aprobado');
+
+            if (str_contains($estLower, 'aplazado') || str_contains($estLower, 'reprobado')) {
+                $estatusNombre = 'Aplazado';
+            } elseif (str_contains($estLower, 'no presentado')) {
+                $estatusNombre = 'No Presentado';
+            } elseif (str_contains($estLower, 'aprobado') || ($actaFinal && $actaFinal->cerrada && ($actaFinal->estado_final ?? '') === 'Aprobado')) {
+                $estatusNombre = 'Aprobado';
+            } elseif ($esCulminado) {
+                $estatusNombre = 'Aprobado';
+            } elseif (!$eq->equ_status || str_contains($estLower, 'cancelado')) {
+                $estatusNombre = 'No Presentado';
+            } else {
+                $estatusNombre = 'Activo';
+            }
 
             $fecha = $eq->equ_created_at ?? $p->pco_created_at;
             $anio = $fecha ? \Carbon\Carbon::parse($fecha)->year : date('Y');
@@ -165,15 +183,17 @@ class ComunidadController extends Controller
 
             $item = [
                 'pco_id'           => $p->pco_id,
+                'pco_id_tpr'       => $p->pco_id_tpr,
                 'equ_id'           => $eq->equ_id,
                 'equ_codigo'       => $eq->equ_codigo,
                 'equ_titulo'       => $eq->equ_titulo,
+                'equ_status'       => (bool) $eq->equ_status,
                 'seccion'          => $eq->seccion?->sec_codigo,
-                'trayecto'         => $eq->seccion?->trayecto?->tra_nombre,
+                'trayecto'         => $eq->seccion?->trayecto?->tra_nombre ?: $eq->trayecto?->tra_nombre,
                 'tipo_proyecto'    => $p->tipoProyecto?->tpr_nombre,
                 'modalidad'        => $p->modalidad?->mpr_nombre,
                 'anio_lapso'       => $anioLapso,
-                'estatus_nombre'   => $esCulminado ? 'Culminado' : 'Activo',
+                'estatus_nombre'   => $estatusNombre,
                 'lider'            => $nombreLider,
                 'es_culminado'     => $esCulminado,
                 'calificacion'     => $actaFinal ? (float) $actaFinal->calificacion_definitiva_cuantitativa : null,

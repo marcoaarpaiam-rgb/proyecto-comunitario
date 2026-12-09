@@ -617,8 +617,12 @@
                                         <input
                                             v-model="formTutor.tut_cedula"
                                             type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]*"
+                                            maxlength="15"
                                             class="form-control"
-                                            placeholder="Ingresa la cédula (Ej: 12345678)"
+                                            placeholder="Solo números (Ej: 12345678)"
+                                            @input="formTutor.tut_cedula = String($event.target.value || '').replace(/\D/g, '').slice(0, 15)"
                                             @blur="buscarTutorPorCedula"
                                         />
                                         <button type="button" class="btn btn-outline-secondary" @click="buscarTutorPorCedula">

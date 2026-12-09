@@ -1176,6 +1176,7 @@ import { Link } from "@inertiajs/vue3";
 import SelectBuscableEquipo from "@/Components/SelectBuscableEquipo.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import { alertaSistema } from "@/utils/dialogo";
 import {
     obtenerLiderEquipo,
     tituloCortoEquipo,
@@ -1259,7 +1260,11 @@ const copiarLinkJuradoSoc = (token) => {
     if (!token) return;
     const url = window.location.origin + '/evaluacion-jurado/' + token;
     navigator.clipboard.writeText(url);
-    alert('¡Enlace copiado exitosamente al portapapeles!\n\n' + url + '\n\nComparte este link con el Jurado Evaluador y Responsable de la Comunidad (Vigencia: 12 Horas).');
+    alertaSistema(
+        '¡Enlace copiado exitosamente al portapapeles!\n\n' + url + '\n\nComparte este link con el Jurado Evaluador y Responsable de la Comunidad (Vigencia: 12 Horas).',
+        'Enlace copiado',
+        'success'
+    );
 };
 
 let mDetalle = null;
@@ -1615,19 +1620,19 @@ const guardarResultado = () => {
             (i) => !i.avanza && (!i.justificacion || i.justificacion.trim().length < 5),
         );
         if (sinJustif) {
-            alert(`Debes ingresar una observación obligatoria (mín. 5 caracteres) para ${sinJustif.nombre} por no avanzar.`);
+            alertaSistema(`Debes ingresar una observación obligatoria (mín. 5 caracteres) para ${sinJustif.nombre} por no avanzar.`, "Justificación requerida");
             return;
         }
     } else if (esPresoc && (formRes.value.soc_apto === null || formRes.value.soc_apto === undefined)) {
-        alert("Debes indicar si el equipo es APTO o NO APTO antes de registrar el resultado.");
+        alertaSistema("Debes indicar si el equipo es APTO o NO APTO antes de registrar el resultado.", "Dictamen requerido");
         return;
     }
     if (esPresoc && formRes.value.modo_evaluacion !== "individual" && formRes.value.soc_apto === false && (!formRes.value.soc_observaciones_no_apto || formRes.value.soc_observaciones_no_apto.trim().length < 5)) {
-        alert("Al dictaminar 'No Apto' es obligatorio ingresar observaciones de subsanación (mínimo 5 caracteres).");
+        alertaSistema("Al dictaminar 'No Apto' es obligatorio ingresar observaciones de subsanación (mínimo 5 caracteres).", "Observación requerida");
         return;
     }
     if (!esPresoc && (formRes.value.soc_aprobado === null || formRes.value.soc_aprobado === undefined)) {
-        alert("Debes indicar si el proyecto fue APROBADO o NO APROBADO antes de registrar el resultado.");
+        alertaSistema("Debes indicar si el proyecto fue APROBADO o NO APROBADO antes de registrar el resultado.", "Veredicto requerido");
         return;
     }
     loading.value = true;

@@ -3891,6 +3891,7 @@ import SelectBuscableComunidad from "@/Components/SelectBuscableComunidad.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import { confirmarAccion, alertaSistema } from "@/utils/dialogo";
 
 const props = defineProps({
     equipos: Array,
@@ -4136,7 +4137,7 @@ const generarLinkTemporalJurado = async () => {
     } catch (e) {
         console.error("Error generando link jurado:", e);
         const msg = e.response?.data?.message || e.message || "Ocurrió un error al generar el enlace temporal.";
-        alert(msg);
+        alertaSistema(msg, "Error al generar enlace", "danger");
     } finally {
         loadingGenerarLink.value = false;
     }
@@ -4205,7 +4206,7 @@ const guardarFechaSocFinal = () => {
 const copiarTexto = (txt) => {
     if (!txt) return;
     navigator.clipboard.writeText(String(txt));
-    alert("PIN copiado al portapapeles: " + txt);
+    alertaSistema("PIN copiado al portapapeles: " + txt, "PIN copiado", "success");
 };
 
 // Promoción a Semestre Par (Transición Semestral)
@@ -4215,11 +4216,15 @@ const esEquipoImpar = (equ) => {
     return !isNaN(primerDigito) && primerDigito % 2 !== 0;
 };
 
-const promoverEquipoDirecto = (equ) => {
+const promoverEquipoDirecto = async (equ) => {
     const secCodigo = String(equ.seccion?.sec_codigo || "");
     const primerDigito = parseInt(secCodigo.charAt(0));
     const nuevoCodigo = (primerDigito + 1) + secCodigo.substring(1);
-    if (!confirm(`¿Confirmas promover el equipo ${equ.equ_codigo} de la sección impar ${secCodigo} a la sección par ${nuevoCodigo} (Transición Semestral)?\n\nSe congelará su historial del Semestre 1 y se habilitará el Semestre 2 conservando todas las notas acumuladas.`)) return;
+    const ok = await confirmarAccion(
+        `¿Confirmas promover el equipo ${equ.equ_codigo} de la sección impar ${secCodigo} a la sección par ${nuevoCodigo} (Transición Semestral)?\n\nSe congelará su historial del Semestre 1 y se habilitará el Semestre 2 conservando todas las notas acumuladas.`,
+        "Promover equipo a Semestre Par"
+    );
+    if (!ok) return;
     router.post(`/coordinador/transicion-semestral/equipo/${equ.equ_id}`);
 };
 
@@ -5157,14 +5162,15 @@ const guardarEdicion = () => {
     );
 };
 
-const confirmarDisolver = () => {
+const confirmarDisolver = async () => {
     if (tipoAccionDisolver.value === "eliminar") {
         const cod = codigoLimpio(equipoADisolver.value?.equ_codigo);
-        if (
-            !confirm(
-                `¿Estás completamente seguro de eliminar de forma permanente el equipo ${cod}? Esta acción borrará todos sus datos y no se podrá deshacer.`,
-            )
-        ) {
+        const ok = await confirmarAccion(
+            `¿Estás completamente seguro de eliminar de forma permanente el equipo ${cod}? Esta acción borrará todos sus datos y no se podrá deshacer.`,
+            "Eliminar equipo permanentemente",
+            { tipo: "danger", textoConfirmar: "Eliminar definitivamente" }
+        );
+        if (!ok) {
             return;
         }
         router.delete(`${base.value}/equipos/${equipoADisolver.value.equ_id}`, {
@@ -5190,26 +5196,28 @@ const confirmarDisolver = () => {
     );
 };
 
-const reactivar = (equ) => {
+const reactivar = async (equ) => {
     const cod = codigoLimpio(equ.equ_codigo);
-    if (!confirm(`¿Reactivar el equipo ${cod}?`)) return;
+    const ok = await confirmarAccion(`¿Reactivar el equipo ${cod}?`, "Reactivar equipo");
+    if (!ok) return;
     router.post(`${base.value}/equipos/${equ.equ_id}/reactivar`);
 };
 
-const eliminarDefinitivamente = (equ) => {
+const eliminarDefinitivamente = async (equ) => {
     const cod = codigoLimpio(equ.equ_codigo);
-    if (
-        !confirm(
-            `¿Eliminar definitivamente el equipo ${cod}? Esta acción borrará el equipo y todos sus datos del sistema si no se reactivará.`,
-        )
-    ) {
+    const ok = await confirmarAccion(
+        `¿Eliminar definitivamente el equipo ${cod}? Esta acción borrará el equipo y todos sus datos del sistema si no se reactivará.`,
+        "Eliminar equipo definitivamente",
+        { tipo: "danger", textoConfirmar: "Eliminar definitivamente" }
+    );
+    if (!ok) {
         return;
     }
     router.delete(`${base.value}/equipos/${equ.equ_id}`);
 };
-const removerIntegrante = (int) => {
-    if (!confirm(`¿Remover a ${int.usuario?.usu_primer_nombre} del equipo?`))
-        return;
+const removerIntegrante = async (int) => {
+    const ok = await confirmarAccion(`¿Remover a ${int.usuario?.usu_primer_nombre} del equipo?`, "Retirar integrante", { tipo: "danger" });
+    if (!ok) return;
     router.delete(
         `${base.value}/equipos/${equipoSeleccionado.value.equ_id}/integrantes/${int.ein_id}`,
         {
@@ -5225,17 +5233,16 @@ const removerIntegrante = (int) => {
         },
     );
 };
-const confirmarCambioLider = () => {
+const confirmarCambioLider = async () => {
     if (!nuevoLiderId.value) return;
     const int = equipoSeleccionado.value?.integrantes.find(
         (i) => i.ein_id == nuevoLiderId.value,
     );
-    if (
-        !confirm(
-            `¿Asignar a ${int?.usuario?.usu_primer_nombre} como nuevo líder?`,
-        )
-    )
-        return;
+    const ok = await confirmarAccion(
+        `¿Asignar a ${int?.usuario?.usu_primer_nombre} como nuevo líder?`,
+        "Confirmar cambio de líder"
+    );
+    if (!ok) return;
     router.post(
         `${base.value}/equipos/${equipoSeleccionado.value.equ_id}/cambiar-lider`,
         { nuevo_lider_id: nuevoLiderId.value },
@@ -5554,8 +5561,10 @@ const confirmarTraslado = () => {
             },
             onError: (err) => {
                 cargandoTraslado.value = false;
-                alert(
+                alertaSistema(
                     Object.values(err)[0] || "Error al trasladar integrante.",
+                    "Error al trasladar",
+                    "danger"
                 );
             },
         },

@@ -69,7 +69,7 @@
                                 </h6>
                                 <span v-if="periodoActivo" class="badge bg-danger fs-6 px-3 py-2 rounded-pill">
                                     <i class="bi bi-check-circle-fill me-1"></i>
-                                    Activo: {{ periodoActivo.lapso_academico }} (Semestre {{ periodoActivo.tipo_semestre }})
+                                    Activo: {{ periodoActivo.lapso_academico }} ({{ periodoActivo.tipo_semestre === 'Mixto' ? 'Mixto: Impar y Par' : 'Semestre ' + periodoActivo.tipo_semestre }})
                                 </span>
                                 <span v-else class="badge bg-warning text-dark fs-6 px-3 py-2 rounded-pill">
                                     <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -177,7 +177,7 @@
                                             <tbody>
                                                 <tr v-for="p in periodos" :key="p.id_periodo">
                                                     <td><strong>{{ p.lapso_academico }}</strong></td>
-                                                    <td>Semestre {{ p.tipo_semestre }}</td>
+                                                    <td>{{ p.tipo_semestre === 'Mixto' ? 'Mixto (Impar y Par)' : 'Semestre ' + p.tipo_semestre }}</td>
                                                     <td class="small text-muted">{{ p.fecha_inicio }} al {{ p.fecha_fin }}</td>
                                                     <td>
                                                         <span v-if="p.activo" class="badge bg-success">Activo Oficial</span>
@@ -523,6 +523,7 @@ import SelectBuscable from "@/Components/SelectBuscable.vue";
 import { ref, computed } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { Link } from "@inertiajs/vue3";
+import { confirmarAccion } from "@/utils/dialogo";
 const menuMaestras = ref(false);
 const menuAcademico = ref(false);
 const menuSistema = ref(false);
@@ -567,14 +568,15 @@ const loadingFirma = ref(false);
 const firmaFile = ref(null);
 
 const opcionesTipoSemestre = [
-    { value: "Impar", label: "Semestre Impar (Cualitativo)" },
-    { value: "Par", label: "Semestre Par (Cuantitativo / Socialización Final)" },
+    { value: "Mixto", label: "Mixto (Impar y Par simultáneos)" },
+    { value: "Impar", label: "Solo Semestre Impar (Cualitativo)" },
+    { value: "Par", label: "Solo Semestre Par (Cuantitativo / Socialización Final)" },
 ];
 
 // Lapso Académico
 const formLapso = ref({
     lapso_academico: props.periodoActivo?.lapso_academico || "",
-    tipo_semestre: props.periodoActivo?.tipo_semestre || "Impar",
+    tipo_semestre: props.periodoActivo?.tipo_semestre || "Mixto",
     fecha_inicio: props.periodoActivo?.fecha_inicio ? String(props.periodoActivo.fecha_inicio).substring(0, 10) : "",
     fecha_fin: props.periodoActivo?.fecha_fin ? String(props.periodoActivo.fecha_fin).substring(0, 10) : "",
 });
@@ -595,8 +597,12 @@ const guardarLapso = () => {
     });
 };
 
-const activarLapso = (id) => {
-    if (!confirm("¿Deseas activar este período académico para todo el sistema y sus reportes?")) return;
+const activarLapso = async (id) => {
+    const ok = await confirmarAccion(
+        "¿Deseas activar este período académico para todo el sistema y sus reportes?",
+        "Activar lapso académico"
+    );
+    if (!ok) return;
     router.post(`/coordinador/configuracion/lapso-academico/${id}/activar`);
 };
 const guardarPerfil = () => {

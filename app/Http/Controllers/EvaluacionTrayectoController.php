@@ -1060,6 +1060,68 @@ class EvaluacionTrayectoController extends Controller
     }
 
     /**
+     * Búsqueda segura de evaluador por cédula para el portal externo del Jurado / Comunidad.
+     * Exige token vigente (<= 12h) y PIN ya verificado en sesión.
+     */
+    public function buscarEvaluadorPorCedula(string $token, string $cedula)
+    {
+        $proyecto = DB::table('proyecto_comunidad')->where('token_jurado', $token)->first();
+        if (!$proyecto) {
+            return response()->json(['encontrado' => false, 'message' => 'Enlace de evaluación no válido.'], 404);
+        }
+
+        $expiraAt = $proyecto->token_jurado_expira_at ? Carbon::parse($proyecto->token_jurado_expira_at) : null;
+        if (!$expiraAt || now()->greaterThan($expiraAt)) {
+            return response()->json(['encontrado' => false, 'message' => 'El enlace temporal ha expirado.'], 403);
+        }
+
+        $pinVerificado = empty($proyecto->pin_defensa) || session("jurado_pin_ok_{$token}") === true;
+        if (!$pinVerificado) {
+            return response()->json(['encontrado' => false, 'message' => 'Debes desbloquear el PIN de acceso antes de consultar cédulas.'], 403);
+        }
+
+        $cedLimpia = preg_replace('/\D+/', '', trim($cedula));
+        if (strlen($cedLimpia) < 6) {
+            return response()->json(['encontrado' => false, 'evaluador' => null]);
+        }
+
+        $usuario = \App\Models\Usuario::where('usu_cedula', $cedLimpia)->first();
+        if (!$usuario) {
+            return response()->json(['encontrado' => false, 'evaluador' => null]);
+        }
+
+        $cargoActual = \App\Models\PersonaCargo::where('pca_id_usu', $usuario->usu_id)
+            ->where('pca_status', true)
+            ->latest('pca_id')
+            ->value('pca_cargo');
+
+        $comunidadResp = DB::table('responsable_comunidad as r')
+            ->join('comunidad as c', 'c.com_id', '=', 'r.rco_id_com')
+            ->where('r.rco_id_usu', $usuario->usu_id)
+            ->where('r.rco_status', true)
+            ->value('c.com_nombre');
+
+        $esDocente = \App\Models\UsuarioRol::where('uro_id_usu', $usuario->usu_id)
+            ->where('uro_status', true)
+            ->whereHas('rol', fn($q) => $q->whereIn('rol_nombre', ['profesor_proyecto', 'coordinador']))
+            ->exists();
+
+        $institucionSugerida = $comunidadResp
+            ?: ($esDocente ? 'UPTP "Juan de Jesús Montilla" — PNFI' : ($cargoActual ?: $usuario->usu_formacion_profesional ?: ''));
+
+        return response()->json([
+            'encontrado' => true,
+            'evaluador'  => [
+                'cedula'               => $usuario->usu_cedula,
+                'nombre_completo'      => trim("{$usuario->usu_primer_nombre} {$usuario->usu_primer_apellido}"),
+                'institucion_sugerida' => $institucionSugerida,
+                'cargo'                => $cargoActual,
+                'formacion'            => $usuario->usu_formacion_profesional,
+            ],
+        ]);
+    }
+
+    /**
      * Descarga pública protegida por token (12h) de la planilla oficial (en blanco o rellena) desde PanelJurado.
      */
     public function exportarPlanillaJuradoPorToken(Request $request, string $token)
@@ -1227,12 +1289,15 @@ class EvaluacionTrayectoController extends Controller
                 'rol_evaluador'           => 'required|in:jurado,comunidad',
                 'codigo_instrumento'      => 'required|string|max:80',
                 'nombre_evaluador'        => 'required|string|min:3|max:150',
-                'cedula_evaluador'        => 'required|string|min:4|max:50',
+                'cedula_evaluador'        => ['required', 'regex:/^[0-9]{6,15}$/'],
                 'institucion_evaluador'   => 'nullable|string|max:150',
                 'respuestas_grupales'     => 'nullable|array',
                 'respuestas_individuales' => 'nullable|array',
                 'observacion_cualitativa' => 'required|string|min:10|max:2000',
                 'nivel_logro_cualitativo' => 'required|in:Logrado con Excelencia,Logrado,En Proceso,No Logrado',
+            ], [
+                'cedula_evaluador.required' => 'Debe ingresar su cédula de identidad.',
+                'cedula_evaluador.regex'    => 'La cédula del evaluador debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
             ]);
 
             $equipoRow = DB::table('equipo')->where('equ_id', $proyecto->pco_id_equ)->first();
@@ -1265,7 +1330,7 @@ class EvaluacionTrayectoController extends Controller
         $request->validate([
             'rol_evaluador'           => 'required|in:jurado,comunidad',
             'nombre_evaluador'        => 'required|string|min:3|max:150',
-            'cedula_evaluador'        => 'required|string|min:4|max:50',
+            'cedula_evaluador'        => ['required', 'regex:/^[0-9]{6,15}$/'],
             'institucion_evaluador'   => 'nullable|string|max:150',
             'calificaciones'          => 'required|array|min:1',
             'calificaciones.*'        => 'required|numeric|min:1|max:20',
@@ -1275,6 +1340,7 @@ class EvaluacionTrayectoController extends Controller
         ], [
             'nombre_evaluador.required'        => 'Debe ingresar su nombre completo como evaluador.',
             'cedula_evaluador.required'        => 'Debe ingresar su cédula de identidad.',
+            'cedula_evaluador.regex'           => 'La cédula del evaluador debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
             'calificaciones.required'          => 'Debe asignar la calificación a cada estudiante del equipo.',
             'calificaciones.*.min'             => 'La calificación mínima permitida en la escala oficial es 1.00 punto.',
             'calificaciones.*.max'             => 'La calificación máxima permitida en la escala oficial es 20.00 puntos.',

@@ -11,6 +11,7 @@ import { createInertiaApp } from "@inertiajs/vue3";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { router } from "@inertiajs/vue3";
 import GlobalFeedback from "./Components/GlobalFeedback.vue";
+import SisconDialogModal from "./Components/SisconDialogModal.vue";
 
 NProgress.configure({ showSpinner: false, trickleSpeed: 200 });
 
@@ -74,7 +75,7 @@ createInertiaApp({
         ),
     setup({ el, App, props, plugin }) {
         createApp({
-            render: () => [h(App, props), h(GlobalFeedback)],
+            render: () => [h(App, props), h(GlobalFeedback), h(SisconDialogModal)],
         })
             .use(plugin)
             .mount(el);

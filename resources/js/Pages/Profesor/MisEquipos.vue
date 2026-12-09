@@ -444,6 +444,87 @@
                             </div>
                         </div>
 
+                        <!-- Radar de la Comunidad para el Docente -->
+                        <div class="mb-3 p-3 rounded-3 border bg-light small">
+                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                                <span class="fw-bold text-dark">
+                                    <i class="bi bi-radar text-danger me-1"></i>Radar de la Comunidad (Proyectos registrados en esta comunidad)
+                                </span>
+                                <span v-if="loadingRadarRevision" class="spinner-border spinner-border-sm text-danger"></span>
+                                <span v-else-if="radarRevision && (radarRevision.proyectos_activos?.length || 0) + (radarRevision.proyectos_culminados?.length || 0) === 0" class="badge bg-success">
+                                    <i class="bi bi-check-circle-fill me-1"></i>Sin proyectos previos registrados en esta comunidad
+                                </span>
+                                <span v-else-if="radarRevision" class="badge bg-dark">
+                                    {{ (radarRevision.proyectos_activos?.length || 0) + (radarRevision.proyectos_culminados?.length || 0) }} proyecto(s) en la comunidad
+                                </span>
+                            </div>
+
+                            <div v-if="loadingRadarRevision" class="text-muted">Consultando historial de la comunidad...</div>
+
+                            <template v-else-if="radarRevision">
+                                <div
+                                    v-if="radarRevision.alerta_similitud?.existe"
+                                    class="alert alert-warning border-warning py-2 px-3 mb-2 small"
+                                >
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                    <strong>Similitud detectada ({{ radarRevision.alerta_similitud.porcentaje }}%):</strong>
+                                    {{ radarRevision.alerta_similitud.mensaje }}
+                                </div>
+
+                                <div v-if="radarProyectosLista.length > 0" class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                                        <thead class="table-light" style="font-size: 0.72rem;">
+                                            <tr>
+                                                <th>Código / Título</th>
+                                                <th>Tipo / Modalidad</th>
+                                                <th>Trayecto / Sec.</th>
+                                                <th class="text-center">Estatus</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody style="font-size: 0.78rem;">
+                                            <tr
+                                                v-for="rp in radarProyectosLista"
+                                                :key="rp.pco_id"
+                                                :class="{ 'table-warning': esMismoTipoRevision(rp) }"
+                                            >
+                                                <td>
+                                                    <div class="fw-bold font-monospace text-danger">{{ rp.equ_codigo }}</div>
+                                                    <div class="text-dark">{{ rp.equ_titulo }}</div>
+                                                </td>
+                                                <td>
+                                                    <div>{{ rp.tipo_proyecto || '—' }}</div>
+                                                    <div class="text-muted">{{ rp.modalidad || 'Nuevo' }}</div>
+                                                    <span v-if="esMismoTipoRevision(rp)" class="badge bg-danger mt-1">
+                                                        Mismo Tipo de Proyecto
+                                                    </span>
+                                                    <span v-if="equipoRevision.proyecto_comunidad?.pco_justificacion_duplicidad" class="badge bg-warning text-dark mt-1 ms-1">
+                                                        Con Justificación
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div>{{ rp.trayecto || '—' }}</div>
+                                                    <div class="text-muted">Sec. {{ rp.seccion || '—' }}</div>
+                                                </td>
+                                                <td class="text-center">
+                                                    <span
+                                                        class="badge"
+                                                        :class="{
+                                                            'bg-success': rp.estatus_nombre === 'Aprobado' || rp.estatus_nombre === 'Culminado',
+                                                            'bg-danger': rp.estatus_nombre === 'Aplazado',
+                                                            'bg-secondary': rp.estatus_nombre === 'No Presentado',
+                                                            'bg-primary': rp.estatus_nombre === 'Activo',
+                                                        }"
+                                                    >
+                                                        {{ rp.estatus_nombre || 'Activo' }}
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+                        </div>
+
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">
                                 Justificación de No Duplicidad (si aplica misma comunidad/temática)
@@ -797,15 +878,47 @@ const cerrarModal = (id) => {
 const equipoRevision = ref(null);
 const mostrarRechazo = ref(false);
 const formRevision = ref({ justificacion_duplicidad: "", motivo: "" });
+const radarRevision = ref(null);
+const loadingRadarRevision = ref(false);
 
-const abrirRevisionComunidad = (eq) => {
+const radarProyectosLista = computed(() => {
+    if (!radarRevision.value) return [];
+    return [
+        ...(radarRevision.value.proyectos_activos || []),
+        ...(radarRevision.value.proyectos_culminados || []),
+    ];
+});
+
+const esMismoTipoRevision = (rp) => {
+    const tprActual = equipoRevision.value?.proyecto_comunidad?.pco_id_tpr;
+    if (!tprActual || !rp?.pco_id_tpr) return false;
+    return Number(rp.pco_id_tpr) === Number(tprActual);
+};
+
+const abrirRevisionComunidad = async (eq) => {
     equipoRevision.value = eq;
     mostrarRechazo.value = false;
+    radarRevision.value = null;
     formRevision.value = {
         justificacion_duplicidad: eq.proyecto_comunidad?.pco_justificacion_duplicidad || "",
         motivo: "",
     };
     abrirModal("mRevisionComunidad");
+
+    const comId = eq.proyecto_comunidad?.pco_id_com;
+    if (comId) {
+        loadingRadarRevision.value = true;
+        try {
+            const res = await window.axios.get(`/api/comunidades/${comId}/radar-proyectos`, {
+                params: { equipo_id: eq.equ_id, titulo: eq.equ_titulo || "" },
+            });
+            radarRevision.value = res.data;
+        } catch {
+            radarRevision.value = null;
+        } finally {
+            loadingRadarRevision.value = false;
+        }
+    }
 };
 
 const aprobarComunidad = () => {

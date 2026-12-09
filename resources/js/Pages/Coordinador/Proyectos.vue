@@ -831,6 +831,7 @@ import { Link } from "@inertiajs/vue3";
 import axios from "axios";
 import SelectBuscableComunidad from "@/Components/SelectBuscableComunidad.vue";
 import SelectBuscableEquipo from "@/Components/SelectBuscableEquipo.vue";
+import { alertaSistema } from "@/utils/dialogo";
 const menuMaestras = ref(false);
 const menuAcademico = ref(false);
 const menuSistema = ref(false);
@@ -1291,18 +1292,19 @@ const guardar = () => {
     // Validar que ningún beneficiario supere 10000 antes del envío
     for (const ben of form.value.beneficiarios) {
         if (!ben.tbe_id) {
-            alert("Por favor selecciona el tipo de beneficiario en cada fila.");
+            alertaSistema("Por favor selecciona el tipo de beneficiario en cada fila.", "Datos incompletos");
             return;
         }
         if (ben.cantidad > 10000) {
-            alert(
+            alertaSistema(
                 "La cantidad de beneficiarios no puede exceder los 10.000 por tipo.",
+                "Límite excedido"
             );
             ben.cantidad = 10000;
             return;
         }
         if (!ben.cantidad || ben.cantidad < 1) {
-            alert("La cantidad de beneficiarios debe ser al menos 1.");
+            alertaSistema("La cantidad de beneficiarios debe ser al menos 1.", "Cantidad inválida");
             return;
         }
     }

@@ -323,6 +323,7 @@ import { router, usePage } from "@inertiajs/vue3";
 import { Link } from "@inertiajs/vue3";
 import SemaforoEquipo from "@/Components/SemaforoEquipo.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
+import { alertaSistema } from "@/utils/dialogo";
 
 const props = defineProps({
     seccion: Object,
@@ -440,8 +441,8 @@ const asignarProfesor = () => {
             },
             onError: (err) => {
                 loadingAsignar.value = false;
-                const msg = Object.values(err)[0] || 'Error al asignar profesor';
-                alert(msg);
+                const msg = Object.values(err)[0] || "Error al asignar profesor";
+                alertaSistema(msg, "Error al asignar", "danger");
             },
         },
     );

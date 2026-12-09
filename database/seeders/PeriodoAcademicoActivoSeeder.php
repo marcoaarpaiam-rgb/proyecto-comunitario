@@ -31,7 +31,7 @@ class PeriodoAcademicoActivoSeeder extends Seeder
                     DB::table('periodos_academicos')
                         ->where('id_periodo', $existe->id_periodo)
                         ->update([
-                            'tipo_semestre' => 'Par',
+                            'tipo_semestre' => 'Mixto',
                             'fecha_inicio'  => $inicio,
                             'fecha_fin'     => $fin,
                             'activo'        => 1,
@@ -40,7 +40,7 @@ class PeriodoAcademicoActivoSeeder extends Seeder
                 } else {
                     DB::table('periodos_academicos')->insert([
                         'lapso_academico' => $lapso,
-                        'tipo_semestre'   => 'Par',
+                        'tipo_semestre'   => 'Mixto',
                         'fecha_inicio'    => $inicio,
                         'fecha_fin'       => $fin,
                         'activo'          => 1,

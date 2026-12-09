@@ -415,6 +415,7 @@ import { Link, router, usePage } from "@inertiajs/vue3";
 import ModalConfirmar from "@/Components/ModalConfirmar.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import { confirmarAccion } from "@/utils/dialogo";
 
 const props = defineProps({
     seccionesImpares: { type: Array, default: () => [] },
@@ -536,10 +537,12 @@ const ejecutarAccionModal = () => {
 };
 
 const sincronizando = ref(false);
-const sincronizarSogac = () => {
-    if (!confirm("¿Deseas ejecutar la sincronización automática de transiciones semestrales con SOGAC? Las secciones impares se emparejarán automáticamente con las pares y los equipos aptos avanzarán preservando su expediente.")) {
-        return;
-    }
+const sincronizarSogac = async () => {
+    const ok = await confirmarAccion(
+        "¿Deseas ejecutar la sincronización automática de transiciones semestrales con SOGAC? Las secciones impares se emparejarán automáticamente con las pares y los equipos aptos avanzarán preservando su expediente.",
+        "Sincronizar Transiciones Semestrales"
+    );
+    if (!ok) return;
     sincronizando.value = true;
     router.post("/coordinador/transicion-semestral/sincronizar-sogac", {}, {
         preserveScroll: true,

@@ -94,12 +94,12 @@ class ConfiguracionController extends Controller
     {
         $request->validate([
             'lapso_academico' => 'required|string|max:50',
-            'tipo_semestre'   => 'required|in:Impar,Par',
+            'tipo_semestre'   => 'required|in:Mixto,Impar,Par',
             'fecha_inicio'    => 'required|date',
             'fecha_fin'       => 'required|date|after_or_equal:fecha_inicio',
         ], [
             'lapso_academico.required' => 'El código o nombre del lapso académico es obligatorio (ej. 2026-I).',
-            'tipo_semestre.required'   => 'Debe indicar si el lapso corresponde a Semestre Impar o Par.',
+            'tipo_semestre.required'   => 'Debe indicar si el lapso corresponde a Mixto (Impar y Par), Semestre Impar o Par.',
             'fecha_inicio.required'    => 'La fecha de inicio es obligatoria.',
             'fecha_fin.required'       => 'La fecha de culminación es obligatoria.',
             'fecha_fin.after_or_equal' => 'La fecha de culminación no puede ser anterior a la de inicio.',

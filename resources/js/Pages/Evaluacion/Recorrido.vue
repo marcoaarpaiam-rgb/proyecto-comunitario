@@ -960,6 +960,7 @@ import { Link, usePage, useForm, router } from "@inertiajs/vue3";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
+import { confirmarAccion, alertaSistema } from "@/utils/dialogo";
 
 const props = defineProps({
     proyecto: Object,
@@ -1048,20 +1049,20 @@ const guardarSocializacion = () => {
     });
 };
 
-const regenerarPin = () => {
-    if (confirm("¿Desea regenerar el PIN de defensa para este proyecto?")) {
+const regenerarPin = async () => {
+    if (await confirmarAccion("¿Desea regenerar el PIN de defensa para este proyecto?", "Regenerar PIN de defensa")) {
         router.post(`/evaluaciones/pin/${props.proyecto.id_proyecto}`);
     }
 };
 
-const promoverSemestrePar = () => {
-    if (confirm("¿Promover el equipo a la sección par y congelar el historial del Semestre 1?")) {
+const promoverSemestrePar = async () => {
+    if (await confirmarAccion("¿Promover el equipo a la sección par y congelar el historial del Semestre 1?", "Promover a Semestre Par")) {
         router.post(`/evaluaciones/transicion/${props.proyecto.id_equipo}`);
     }
 };
 
-const enviarRepositorio = () => {
-    if (confirm("¿Archivar y enviar este proyecto al Repositorio Institucional?")) {
+const enviarRepositorio = async () => {
+    if (await confirmarAccion("¿Archivar y enviar este proyecto al Repositorio Institucional?", "Enviar al Repositorio")) {
         router.post(`/evaluaciones/repositorio/${props.proyecto.id_equipo}`);
     }
 };
@@ -1080,8 +1081,13 @@ const formActa = ref({
     vocero_comunidad_cedula: "",
 });
 
-const cerrarActaFinal = () => {
-    if (!confirm("¿Confirmas cerrar la Socialización Final y generar el Acta Oficial? El proyecto quedará en modo SOLO LECTURA.")) return;
+const cerrarActaFinal = async () => {
+    const ok = await confirmarAccion(
+        "¿Confirmas cerrar la Socialización Final y generar el Acta Oficial? El proyecto quedará en modo SOLO LECTURA.",
+        "Cerrar Acta Final de Trayecto",
+        { tipo: "danger", textoConfirmar: "Sí, cerrar Acta" }
+    );
+    if (!ok) return;
     cerrandoActa.value = true;
     router.post(`/evaluaciones/cerrar-acta/${props.proyecto.id_proyecto}`, formActa.value, {
         onFinish: () => { cerrandoActa.value = false; },
@@ -1091,7 +1097,7 @@ const cerrarActaFinal = () => {
 const copiarPin = () => {
     if (props.proyecto?.pin_defensa) {
         navigator.clipboard.writeText(String(props.proyecto.pin_defensa));
-        alert("PIN copiado al portapapeles: " + props.proyecto.pin_defensa);
+        alertaSistema("PIN copiado al portapapeles: " + props.proyecto.pin_defensa, "PIN copiado", "success");
     }
 };
 

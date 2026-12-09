@@ -141,6 +141,8 @@ class ReporteController extends Controller
                         $q->orWhereHas('seccion', fn($qs) => $qs->whereRaw('MOD(sec_semestre, 2) != 0'));
                     } elseif ($periodo->tipo_semestre === 'Par') {
                         $q->orWhereHas('seccion', fn($qs) => $qs->whereRaw('MOD(sec_semestre, 2) = 0'));
+                    } elseif ($periodo->tipo_semestre === 'Mixto') {
+                        $q->orWhereHas('seccion', fn($qs) => $qs->where('sec_status', true));
                     }
                 });
             }

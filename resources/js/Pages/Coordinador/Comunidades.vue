@@ -624,6 +624,7 @@ import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { Modal } from "bootstrap";
 import { Link } from "@inertiajs/vue3";
+import { alertaSistema } from "@/utils/dialogo";
 const menuMaestras = ref(false);
 const menuAcademico = ref(false);
 const menuSistema = ref(false);
@@ -678,7 +679,7 @@ const guardarNuevoTipoOrg = async () => {
     if (!nombre) return;
 
     if (["otro", "otros", "otra", "otras"].includes(nombre.toLowerCase())) {
-        alert("No se permite registrar opciones genéricas como 'Otros'. Debe ingresar un nombre específico.");
+        await alertaSistema("No se permite registrar opciones genéricas como 'Otros'. Debe ingresar un nombre específico.", "Nombre no válido");
         return;
     }
 
@@ -686,7 +687,7 @@ const guardarNuevoTipoOrg = async () => {
         (t) => (t.tor_nombre || "").trim().toLowerCase() === nombre.toLowerCase()
     );
     if (existe) {
-        alert("Ya existe un tipo de organización con este nombre.");
+        await alertaSistema("Ya existe un tipo de organización con este nombre.", "Registro duplicado");
         return;
     }
 
@@ -704,7 +705,7 @@ const guardarNuevoTipoOrg = async () => {
         }
     } catch (e) {
         console.error("Error al crear tipo de organización:", e);
-        alert(e.response?.data?.message || "Error al crear tipo de organización.");
+        await alertaSistema(e.response?.data?.message || "Error al crear tipo de organización.", "Error", "danger");
     } finally {
         guardandoTipoOrg.value = false;
     }

@@ -526,6 +526,7 @@ import { ref, computed } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { Link } from "@inertiajs/vue3";
 import { Modal } from "bootstrap";
+import { alertaSistema } from "@/utils/dialogo";
 const menuMaestras = ref(false);
 const menuAcademico = ref(false);
 const menuSistema = ref(false);
@@ -630,7 +631,7 @@ const tieneActaFinal = (soc) => {
 };
 
 const mostrarAvisoActaPendiente = () => {
-    alert("Este proyecto aún no cuenta con un Acta Final cerrada. Debe culminar la Socialización Final en Semestre Par para generar el Acta PDF.");
+    alertaSistema("Este proyecto aún no cuenta con un Acta Final cerrada. Debe culminar la Socialización Final en Semestre Par para generar el Acta PDF.", "Acta pendiente", "info");
 };
 
 const obtenerUrlJurado = (soc) => {

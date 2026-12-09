@@ -37,13 +37,24 @@ class EquipoController extends Controller
 
     private function otorgarAccesoLider(Usuario $usuario): void
     {
+        $actualizaciones = [];
         if (!$usuario->usu_tiene_acceso) {
-            $usuario->update([
-                'usu_tiene_acceso' => true,
-                'usu_username'     => $usuario->usu_cedula,
-                'usu_password'     => bcrypt($usuario->usu_cedula),
-            ]);
+            $actualizaciones['usu_tiene_acceso'] = true;
+            $actualizaciones['usu_username']     = $usuario->usu_username ?: $usuario->usu_cedula;
+            $actualizaciones['usu_password']     = $usuario->usu_cedula; // cast 'hashed' aplica Hash::make una sola vez
+        } else {
+            if (empty($usuario->usu_username) && !empty($usuario->usu_cedula)) {
+                $actualizaciones['usu_username'] = $usuario->usu_cedula;
+            }
+            if (empty($usuario->usu_password) && !empty($usuario->usu_cedula)) {
+                $actualizaciones['usu_password'] = $usuario->usu_cedula;
+            }
         }
+
+        if (!empty($actualizaciones)) {
+            $usuario->update($actualizaciones);
+        }
+
         $rol = Rol::where('rol_nombre', 'lider')->first();
         if ($rol) {
             UsuarioRol::updateOrCreate(

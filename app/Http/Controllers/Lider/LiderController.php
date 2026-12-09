@@ -512,17 +512,17 @@ class LiderController extends Controller
 
         $request->validate([
             'pco_id_com'                     => 'required|exists:comunidad,com_id',
-            'rco_cedula'                     => 'required|string|max:20',
-            'rco_rif'                        => 'required|string|max:30',
+            'rco_cedula'                     => 'required|regex:/^\d{6,15}$/',
+            'rco_rif'                        => 'required|regex:/^[VEJGPvejgp]-?\d{6,10}(?:-?\d)?$/',
             'rco_nombre'                     => 'required|string|max:60',
             'rco_apellido'                   => 'nullable|string|max:60',
-            'rco_telefono'                   => 'required|string|max:25',
+            'rco_telefono'                   => 'required|regex:/^\d{7,15}$/',
             'rco_email'                      => 'required|email|max:150',
             'rco_cargo'                      => 'required|string|max:120',
             'pco_resumen'                    => 'required|string|min:10|max:255',
             'pco_proceso_investigacion'      => 'required|string|max:150',
             'pco_tipo_investigacion'         => 'required|string|max:150',
-            'pco_enfoque_investigacion'      => 'required|in:Cuantitativo,Cualitativo',
+            'pco_enfoque_investigacion'      => 'required|in:Cuantitativo,Cualitativo,Mixto,Sociocrítico',
             'pco_metodologia_investigacion'  => 'required|string|max:150',
             'pco_area_comunidad'             => 'nullable|string|max:150',
             'pco_id_tpr'                     => 'required|exists:tipo_proyecto,tpr_id',
@@ -531,9 +531,12 @@ class LiderController extends Controller
         ], [
             'pco_id_com.required'                       => 'Debes seleccionar una comunidad del catálogo oficial.',
             'rco_cedula.required'                       => 'La cédula del responsable comunitario es obligatoria.',
+            'rco_cedula.regex'                          => 'La cédula del responsable debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
             'rco_rif.required'                          => 'El RIF del responsable comunitario es obligatorio.',
+            'rco_rif.regex'                             => 'El RIF debe tener un formato fiscal válido (ej. V-12345678-9 o J-12345678-0).',
             'rco_nombre.required'                       => 'El nombre del responsable comunitario es obligatorio.',
             'rco_telefono.required'                     => 'El teléfono del responsable comunitario es obligatorio.',
+            'rco_telefono.regex'                        => 'El teléfono debe contener únicamente dígitos numéricos (7 a 15 dígitos).',
             'rco_email.required'                        => 'El correo electrónico del responsable comunitario es obligatorio.',
             'rco_email.email'                           => 'El correo electrónico del responsable no tiene un formato válido.',
             'rco_cargo.required'                        => 'El cargo comunitario es obligatorio y debe seleccionarse del catálogo.',
@@ -541,10 +544,10 @@ class LiderController extends Controller
             'pco_resumen.min'                           => 'El resumen debe tener al menos 10 caracteres.',
             'pco_proceso_investigacion.required'        => 'El proceso de investigación es obligatorio.',
             'pco_tipo_investigacion.required'           => 'El tipo de investigación es obligatorio.',
-            'pco_enfoque_investigacion.required'        => 'El enfoque (Cuantitativo/Cualitativo) es obligatorio.',
-            'pco_enfoque_investigacion.in'              => 'El enfoque debe ser Cuantitativo o Cualitativo.',
+            'pco_enfoque_investigacion.required'        => 'El enfoque de investigación es obligatorio.',
+            'pco_enfoque_investigacion.in'              => 'El enfoque debe ser Cuantitativo, Cualitativo, Mixto o Sociocrítico.',
             'pco_metodologia_investigacion.required'    => 'La metodología empleada es obligatoria.',
-            'pco_id_tpr.required'                       => 'La línea de investigación es obligatoria.',
+            'pco_id_tpr.required'                       => 'El tipo de proyecto / línea es obligatorio.',
             'pco_id_mpr.required'                       => 'La modalidad del proyecto es obligatoria.',
         ]);
 
@@ -556,18 +559,21 @@ class LiderController extends Controller
 
         if (!$cargoCatalogo) {
             return back()->withErrors([
-                'rco_cargo' => 'El cargo seleccionado no existe en el catálogo oficial. Si falta un cargo, envía una solicitud de creación.',
+                'rco_cargo' => 'El cargo seleccionado no existe en el catálogo oficial. Si falta un cargo, regístralo con el botón "+ Nuevo Cargo".',
             ]);
         }
 
         $trayectoNum = (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1));
+        $idTipoProyecto = (int) ($request->pco_id_tpr ?: \App\Models\TipoProyecto::obtenerIdPorTrayecto($trayectoNum));
         $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
             (int) $request->pco_id_com,
             (int) $request->pco_id_mpr,
             $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
             (int) $equipo->equ_id,
             $trayectoNum,
-            $request->pco_justificacion_duplicidad
+            $request->pco_justificacion_duplicidad,
+            $idTipoProyecto,
+            $equipo->equ_titulo
         );
 
         if (!$reglas['es_valido']) {
@@ -680,6 +686,7 @@ class LiderController extends Controller
                         'not_id_tno'           => $tipoNotif,
                         'not_id_equ'           => $equipo->equ_id,
                         'not_mensaje'          => "El equipo {$equipo->equ_codigo} postuló sus datos comunitarios y espera tu aprobación para habilitar entregables y Carta de Presentación.",
+                        'not_url'              => '/profesor/equipos',
                         'not_leida'            => false,
                         'not_fecha_generacion' => now(),
                     ]);
@@ -750,20 +757,23 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'rco_cedula'       => 'required|string|max:20',
-            'rco_rif'          => 'required|string|max:30',
+            'rco_cedula'       => 'required|regex:/^\d{6,15}$/',
+            'rco_rif'          => 'required|regex:/^[VEJGPvejgp]-?\d{6,10}(?:-?\d)?$/',
             'rco_nombre'       => 'required|string|max:50',
             'rco_apellido'     => 'required|string|max:50',
             'rco_cargo'        => 'required|string|max:120',
-            'rco_telefono'     => 'required|string|max:25',
+            'rco_telefono'     => 'required|regex:/^\d{7,15}$/',
             'rco_email'        => 'required|email|max:150',
         ], [
             'rco_cedula.required'   => 'La cédula del responsable es obligatoria.',
+            'rco_cedula.regex'      => 'La cédula del responsable debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
             'rco_rif.required'      => 'El RIF del responsable es obligatorio.',
+            'rco_rif.regex'         => 'El RIF debe tener un formato fiscal válido (ej. V-12345678-9 o J-12345678-0).',
             'rco_nombre.required'   => 'El nombre es obligatorio.',
             'rco_apellido.required' => 'El apellido es obligatorio.',
             'rco_cargo.required'    => 'El cargo comunitario es obligatorio.',
             'rco_telefono.required' => 'El teléfono es obligatorio.',
+            'rco_telefono.regex'    => 'El teléfono debe contener únicamente dígitos numéricos (7 a 15 dígitos).',
             'rco_email.required'    => 'El correo electrónico es obligatorio.',
             'rco_email.email'       => 'El correo electrónico no tiene un formato válido.',
         ]);
@@ -775,7 +785,7 @@ class LiderController extends Controller
 
         if (!$cargoCatalogo) {
             return back()->withErrors([
-                'rco_cargo' => 'El cargo seleccionado no pertenece al catálogo oficial. Solicita su creación si es necesario.',
+                'rco_cargo' => 'El cargo seleccionado no pertenece al catálogo oficial. Regístralo primero con "+ Nuevo Cargo".',
             ]);
         }
 
@@ -862,7 +872,7 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'tut_cedula'                 => 'required|string|max:20',
+            'tut_cedula'                 => ['required', 'regex:/^[0-9]{6,15}$/'],
             'tut_nombre'                 => 'nullable|string|max:60',
             'tut_apellido'               => 'nullable|string|max:60',
             'tut_telefono'               => 'nullable|string|max:25',
@@ -870,6 +880,7 @@ class LiderController extends Controller
             'tut_formacion_especialidad' => 'nullable|string|max:150',
         ], [
             'tut_cedula.required' => 'La cédula del tutor es obligatoria.',
+            'tut_cedula.regex'    => 'La cédula del tutor debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
             'tut_email.email'     => 'El correo electrónico del tutor no es válido.',
         ]);
 
@@ -1163,5 +1174,55 @@ class LiderController extends Controller
         }
 
         return back()->with('success', 'Autoevaluación estudiantil (10%) guardada y consolidada correctamente.');
+    }
+
+    /**
+     * Crea un cargo comunitario directamente desde el formulario del Líder,
+     * evitando bloqueos por falta de opciones en el catálogo cerrado.
+     */
+    public function crearCargoRapido(Request $request)
+    {
+        $request->validate([
+            'nombre' => 'required|string|min:3|max:120',
+        ], [
+            'nombre.required' => 'El nombre del cargo comunitario es obligatorio.',
+            'nombre.min'      => 'El cargo debe tener al menos 3 caracteres.',
+        ]);
+
+        $nombre = trim(preg_replace('/\s+/', ' ', (string) $request->input('nombre')));
+        $lower  = mb_strtolower($nombre, 'UTF-8');
+
+        if (in_array($lower, ['otro', 'otros', 'otra', 'otras', 'ninguno', 'n/a'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ingresa un nombre de cargo específico en lugar de una etiqueta genérica.',
+            ], 422);
+        }
+
+        $existente = \App\Models\CatalogoCargoComunitario::whereRaw('LOWER(TRIM(ccc_nombre)) = ?', [$lower])->first();
+        if ($existente) {
+            if (!$existente->ccc_status) {
+                $existente->update(['ccc_status' => true]);
+            }
+            return response()->json([
+                'success' => true,
+                'id'      => $existente->ccc_id,
+                'nombre'  => $existente->ccc_nombre,
+                'message' => 'El cargo ya existía en el catálogo y fue seleccionado.',
+            ]);
+        }
+
+        $nuevo = \App\Models\CatalogoCargoComunitario::create([
+            'ccc_nombre'         => $nombre,
+            'ccc_status'         => true,
+            'ccc_id_usu_created' => auth()->id(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'id'      => $nuevo->ccc_id,
+            'nombre'  => $nuevo->ccc_nombre,
+            'message' => 'Cargo comunitario registrado y seleccionado en el formulario.',
+        ]);
     }
 }

@@ -1,48 +1,38 @@
 <template>
     <div class="panel-jurado-page min-vh-100 d-flex flex-column bg-light text-dark">
-        <!-- ── HEADER INSTITUCIONAL CON BANNER DE VIGENCIA DE 12 HORAS ── -->
-        <header class="bg-dark text-white py-3 border-bottom border-danger border-4 sticky-top shadow z-3">
-            <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
-                <div class="d-flex align-items-center gap-3">
-                    <img :src="'/images/images.png'" alt="Logo UPTP" class="logo-uptp" />
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="badge bg-danger text-uppercase fw-bold px-2 py-1 small">
-                                <i class="bi bi-shield-check me-1"></i>Portal de Evaluación Oficial
-                            </span>
-                            <span class="badge bg-secondary-subtle text-white-50 border border-secondary px-2 py-1 small">
+        <!-- ── HEADER INSTITUCIONAL COMPACTO (<= 64px DESKTOP) ── -->
+        <header class="bg-dark text-white py-2 border-bottom border-danger border-3 sticky-top shadow-sm z-3 panel-jurado-header">
+            <div class="container d-flex flex-wrap flex-lg-nowrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+                    <img :src="'/images/images.png'" alt="Logo UPTP" class="logo-uptp flex-shrink-0" />
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="badge bg-danger font-monospace flex-shrink-0">{{ equipo.equ_codigo }}</span>
+                            <span class="badge bg-secondary bg-opacity-50 text-light border border-secondary d-none d-sm-inline-block flex-shrink-0" style="font-size: 0.68rem;">
                                 Socialización Final PST
                             </span>
+                            <h1 class="h6 m-0 fw-bold text-white text-truncate" :title="equipo.equ_titulo || 'Proyecto Sociotecnológico'">
+                                {{ equipo.equ_titulo || 'Proyecto Sociotecnológico' }}
+                            </h1>
                         </div>
-                        <h1 class="h5 m-0 fw-bold text-white lh-1 mt-1">
-                            <span class="text-danger font-monospace">{{ equipo.equ_codigo }}</span> &bull; {{ equipo.equ_titulo || 'Proyecto Sociotecnológico' }}
-                        </h1>
-                        <small class="text-white-50">
-                            UPTP "Juan de Jesús Montilla" &bull; {{ equipo.trayecto?.tra_nombre || 'PNFI' }} &bull; Sección {{ equipo.seccion?.sec_codigo || '—' }}
-                        </small>
+                        <div class="text-white-50 text-truncate" style="font-size: 0.72rem; line-height: 1.2;">
+                            UPTP Acarigua &bull; {{ equipo.trayecto?.tra_nombre || 'PNFI' }} &bull; Sec. {{ equipo.seccion?.sec_codigo || '—' }}
+                        </div>
                     </div>
                 </div>
 
-                <!-- Temporizador de Vigencia (12 Horas) -->
-                <div class="timer-box d-flex align-items-center gap-3 bg-black px-3 py-2 rounded-3 border border-secondary shadow-sm">
-                    <div class="d-flex align-items-center justify-content-center bg-dark rounded-circle p-2 border border-secondary">
-                        <i class="bi bi-clock-history text-warning fs-4"></i>
-                    </div>
-                    <div class="text-end">
-                        <div class="text-white-50 small fw-bold text-uppercase" style="font-size: 0.68rem; letter-spacing: 0.5px;">
-                            Vigencia del Enlace
-                        </div>
-                        <div class="fw-bold font-monospace text-warning fs-5 lh-1">
-                            {{ tiempoRestanteLocal }}
-                        </div>
-                        <small class="text-white-50" style="font-size: 0.68rem;" v-if="expira_formateado">
-                            Expira: {{ expira_formateado }}
-                        </small>
-                    </div>
-                    <span v-if="minutosRestantesCalc > 0" class="badge bg-success-subtle text-success border border-success px-2 py-1 text-uppercase fw-bold small">
+                <!-- Temporizador compacto de Vigencia (12 Horas) -->
+                <div
+                    class="timer-box d-flex align-items-center gap-2 bg-black px-2 py-1 rounded-3 border border-secondary flex-shrink-0"
+                    :title="expira_formateado ? `Expira: ${expira_formateado}` : 'Vigencia de 12 horas'"
+                >
+                    <i class="bi bi-clock-history text-warning"></i>
+                    <span class="text-white-50 d-none d-md-inline" style="font-size: 0.7rem;">Vigencia:</span>
+                    <span class="fw-bold font-monospace text-warning small lh-1">{{ tiempoRestanteLocal }}</span>
+                    <span v-if="minutosRestantesCalc > 0" class="badge bg-success-subtle text-success border border-success px-2 py-1 text-uppercase fw-bold" style="font-size: 0.65rem;">
                         <i class="bi bi-broadcast me-1 pulse-dot"></i>Activo
                     </span>
-                    <span v-else class="badge bg-danger text-white px-2 py-1 text-uppercase fw-bold small">
+                    <span v-else class="badge bg-danger text-white px-2 py-1 text-uppercase fw-bold" style="font-size: 0.65rem;">
                         <i class="bi bi-x-octagon-fill me-1"></i>Expirado
                     </span>
                 </div>
@@ -684,22 +674,46 @@
                                         <SelectBuscable v-model="formCalif.rol_evaluador" :options="opcionesRolJurado" placeholder="Seleccionar rol..." />
                                     </div>
                                     <div class="col-md-4">
+                                        <label class="form-label fw-bold text-dark small">
+                                            Cédula de Identidad <span class="text-danger">*</span>
+                                        </label>
+                                        <div class="input-group input-group-lg">
+                                            <input
+                                                v-model="formCalif.cedula_evaluador"
+                                                type="text"
+                                                inputmode="numeric"
+                                                pattern="[0-9]*"
+                                                maxlength="15"
+                                                class="form-control"
+                                                placeholder="Solo números (Ej: 12345678)"
+                                                @input="onCedulaEvaluadorInput"
+                                                @blur="buscarEvaluadorPorCedula(formCalif.cedula_evaluador)"
+                                                required
+                                            />
+                                            <button
+                                                type="button"
+                                                class="btn btn-outline-secondary"
+                                                title="Buscar persona en el sistema"
+                                                :disabled="buscandoEvaluador"
+                                                @click="buscarEvaluadorPorCedula(formCalif.cedula_evaluador)"
+                                            >
+                                                <span v-if="buscandoEvaluador" class="spinner-border spinner-border-sm"></span>
+                                                <i v-else class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                        <div v-if="evaluadorEncontrado" class="mt-1">
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                <i class="bi bi-check-circle-fill me-1"></i>Persona encontrada en el sistema
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
                                         <label class="form-label fw-bold text-dark small">Nombre y Apellido <span class="text-danger">*</span></label>
                                         <input
                                             v-model="formCalif.nombre_evaluador"
                                             type="text"
                                             class="form-control form-control-lg"
                                             placeholder="Ej: Ing. Pedro Pérez"
-                                            required
-                                        />
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label fw-bold text-dark small">Cédula de Identidad <span class="text-danger">*</span></label>
-                                        <input
-                                            v-model="formCalif.cedula_evaluador"
-                                            type="text"
-                                            class="form-control form-control-lg"
-                                            placeholder="Ej: 12345678"
                                             required
                                         />
                                     </div>
@@ -959,6 +973,7 @@ import { router } from '@inertiajs/vue3';
 import SelectBuscable from '@/Components/SelectBuscable.vue';
 import InstrumentoEvaluacionForm from '@/Components/InstrumentoEvaluacionForm.vue';
 import { calcularNivelLogro } from '@/utils/nivelLogro';
+import { alertaSistema, confirmarAccion } from '@/utils/dialogo';
 
 const props = defineProps({
     token: String,
@@ -1198,14 +1213,66 @@ watch(() => [
     guardarBorradorStorage();
 });
 
+const buscandoEvaluador = ref(false);
+const evaluadorEncontrado = ref(false);
+let ultimaCedulaBuscada = '';
+let timerBusquedaCed = null;
+
+const buscarEvaluadorPorCedula = async (cedulaRaw) => {
+    const ced = String(cedulaRaw || '').replace(/\D/g, '').slice(0, 15);
+    if (ced.length < 6) {
+        evaluadorEncontrado.value = false;
+        return;
+    }
+    if (ced === ultimaCedulaBuscada && evaluadorEncontrado.value) return;
+    buscandoEvaluador.value = true;
+    try {
+        const res = await window.axios.get(`/evaluacion-jurado/${props.token}/buscar-evaluador/${encodeURIComponent(ced)}`);
+        if (res.data?.encontrado && res.data.evaluador) {
+            const ev = res.data.evaluador;
+            evaluadorEncontrado.value = true;
+            ultimaCedulaBuscada = ced;
+            if (ev.nombre_completo) {
+                formCalif.value.nombre_evaluador = ev.nombre_completo;
+            }
+            if (ev.institucion_sugerida && !formCalif.value.institucion_evaluador) {
+                formCalif.value.institucion_evaluador = ev.institucion_sugerida;
+            } else if (ev.institucion_sugerida) {
+                formCalif.value.institucion_evaluador = ev.institucion_sugerida;
+            }
+        } else {
+            evaluadorEncontrado.value = false;
+            ultimaCedulaBuscada = ced;
+        }
+    } catch {
+        evaluadorEncontrado.value = false;
+    } finally {
+        buscandoEvaluador.value = false;
+    }
+};
+
+const onCedulaEvaluadorInput = (e) => {
+    const limpio = String(e?.target?.value || '').replace(/\D/g, '').slice(0, 15);
+    formCalif.value.cedula_evaluador = limpio;
+    if (limpio !== ultimaCedulaBuscada) {
+        evaluadorEncontrado.value = false;
+    }
+    clearTimeout(timerBusquedaCed);
+    if (limpio.length >= 7) {
+        timerBusquedaCed = setTimeout(() => {
+            buscarEvaluadorPorCedula(limpio);
+        }, 350);
+    }
+};
+
 const consignarCalificacion = () => {
     if (segundosRestantes.value <= 0) {
-        alert('Este enlace de evaluación ha superado las 12 horas de vigencia y ha expirado.');
+        alertaSistema('Este enlace de evaluación ha superado las 12 horas de vigencia y ha expirado.', 'Enlace expirado', 'danger');
         return;
     }
 
     if (!formCalif.value.observacion_cualitativa || formCalif.value.observacion_cualitativa.trim().length < 15) {
-        alert('Por favor ingrese una valoración cualitativa de al menos 15 caracteres.');
+        alertaSistema('Por favor ingrese una valoración cualitativa de al menos 15 caracteres.', 'Observación requerida');
         return;
     }
 
@@ -1213,12 +1280,31 @@ const consignarCalificacion = () => {
     loadingSubmit.value = true;
     router.post(`/evaluacion-jurado/${props.token}/calificar`, formCalif.value, {
         preserveScroll: true,
-        onSuccess: () => {
+        onSuccess: async () => {
             loadingSubmit.value = false;
             guardadaEnSesion.value = true;
             try {
                 sessionStorage.removeItem(claveBorradorStorage(formCalif.value.rol_evaluador));
             } catch {}
+
+            const descargar = await confirmarAccion(
+                'Evaluación guardada correctamente. ¿Deseas descargar ahora tu Planilla de Evaluación Rellena (PDF)?',
+                'Evaluación Guardada',
+                {
+                    tipo: 'success',
+                    textoConfirmar: 'Descargar Planilla PDF',
+                    textoCancelar: 'Más tarde',
+                }
+            );
+            if (descargar) {
+                const a = document.createElement('a');
+                a.href = urlPlanillaRellena.value;
+                a.setAttribute('download', `Planilla_${props.equipo?.equ_codigo || 'PST'}_${formCalif.value.rol_evaluador}.pdf`);
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
         },
         onError: () => {
             loadingSubmit.value = false;
@@ -1233,7 +1319,7 @@ const consignarCalificacion = () => {
 }
 
 .logo-uptp {
-    height: 52px;
+    height: 36px;
     object-fit: contain;
 }
 
@@ -1242,7 +1328,7 @@ const consignarCalificacion = () => {
 }
 
 .timer-box {
-    min-width: 220px;
+    min-width: auto;
 }
 
 .pulse-dot {

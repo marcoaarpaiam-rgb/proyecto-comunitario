@@ -135,6 +135,7 @@ class DiagnosticoProyectoService
             if ($periodoActivo && !empty($periodoActivo->tipo_semestre)) {
                 return match (trim(strtolower($periodoActivo->tipo_semestre))) {
                     'par'   => 'Semestre 2',
+                    'mixto' => 'Semestre 1',
                     default => 'Semestre 1',
                 };
             }

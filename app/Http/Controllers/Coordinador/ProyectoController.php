@@ -85,13 +85,16 @@ class ProyectoController extends Controller
         $trayNum = (int) ($equipoActual->equ_id_tra ?: ($equipoActual->trayecto?->tra_numero ?: 1));
         $justificacion = $request->justificacion_duplicidad ?? $request->pco_justificacion_duplicidad;
 
+        $tprIdAuto = (int) ($request->pco_id_tpr ?: \App\Models\TipoProyecto::obtenerIdPorTrayecto($trayNum));
         $reglas = app(\App\Services\DetectorDuplicidadService::class)->validarReglasModalidad(
             (int) $request->pco_id_com,
             (int) $request->pco_id_mpr,
             $request->pco_id_pco_previo ? (int) $request->pco_id_pco_previo : null,
             (int) $request->pco_id_equ,
             $trayNum,
-            $justificacion
+            $justificacion,
+            $tprIdAuto,
+            $equipoActual->equ_titulo
         );
 
         if (!$reglas['es_valido']) {

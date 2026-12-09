@@ -62,6 +62,20 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
+                <!-- GUÍA RÁPIDA: DIFERENCIA ENTRE ESQUEMA DEL SEMESTRE Y RÚBRICAS -->
+                <div class="alert alert-light border shadow-sm rounded-3 mb-3 py-2 px-3">
+                    <div class="row g-2 align-items-center small">
+                        <div class="col-md-6">
+                            <span class="badge bg-danger me-2">1</span>
+                            <strong>Esquema del Semestre:</strong> Define cómo calificas los <strong>Puntos de Control</strong> continuos de tus secciones (escala 1–20 o baremo literal A/B/C/D).
+                        </div>
+                        <div class="col-md-6">
+                            <span class="badge bg-dark me-2">2</span>
+                            <strong>Rúbricas de Socialización:</strong> Plantillas oficiales <strong>PST 2018</strong> ya precargadas por normativa para las defensas finales (4 actores).
+                        </div>
+                    </div>
+                </div>
+
                 <!-- PESTAÑAS UNIFICADAS: ESQUEMA DEL SEMESTRE VS RÚBRICAS DE SOCIALIZACIÓN -->
                 <ul class="nav nav-pills gap-2 mb-4" role="tablist">
                     <li class="nav-item" role="presentation">
@@ -95,30 +109,44 @@
                 </ul>
 
                 <div v-if="tabEvaluacion === 'esquemas'">
-                <!-- ALERTA DE SECCIONES SIN ESQUEMA ASIGNADO -->
-                <div v-if="seccionesSinEsquema.length > 0" class="alert alert-warning border-warning shadow-sm rounded-3 p-3 mb-4">
+                <!-- PANEL DESTACADO: AUTO-ASIGNAR ESQUEMAS RECOMENDADOS EN 1 CLIC -->
+                <div
+                    class="alert shadow-sm rounded-3 p-3 mb-4"
+                    :class="seccionesSinEsquema.length > 0 ? 'alert-warning border-warning' : 'alert-success border-success-subtle'"
+                >
                     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                         <div>
-                            <div class="fw-bold text-dark fs-6 d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-exclamation-octagon-fill text-warning fs-5"></i>
-                                Tienes {{ seccionesSinEsquema.length }} sección(es) sin esquema de evaluación asignado
+                            <div class="fw-bold fs-6 d-flex align-items-center gap-2 mb-1">
+                                <i
+                                    class="bi fs-5"
+                                    :class="seccionesSinEsquema.length > 0 ? 'bi-exclamation-octagon-fill text-warning' : 'bi-check-circle-fill text-success'"
+                                ></i>
+                                <span v-if="seccionesSinEsquema.length > 0">
+                                    Tienes {{ seccionesSinEsquema.length }} sección(es) sin esquema de evaluación asignado
+                                </span>
+                                <span v-else>
+                                    Todas tus secciones cuentan con un esquema asignado
+                                </span>
                             </div>
-                            <div class="text-muted small">
+                            <div v-if="seccionesSinEsquema.length > 0" class="text-muted small">
                                 Secciones pendientes:
                                 <span v-for="sec in seccionesSinEsquema" :key="sec.sec_id" class="badge bg-white text-dark border me-1">
                                     {{ sec.sec_codigo }} (Semestre {{ sec.sec_semestre || '—' }})
                                 </span>
                             </div>
+                            <div v-else class="text-muted small">
+                                Si deseas restablecer los esquemas oficiales por paridad de semestre (Impar/Par), puedes hacerlo con un clic.
+                            </div>
                         </div>
                         <button
                             type="button"
-                            class="btn btn-danger btn-sm fw-bold px-3 py-2 text-nowrap shadow-sm"
+                            class="btn btn-danger btn-sm fw-bold rounded-pill px-4 py-2 text-nowrap shadow-sm"
                             @click="autoAsignarEsquemas"
-                            :disabled="asignandoAuto"
+                            :disabled="asignandoAuto || secciones.length === 0"
                         >
                             <span v-if="asignandoAuto" class="spinner-border spinner-border-sm me-1"></span>
                             <i v-else class="bi bi-magic me-1"></i>
-                            Asignar Esquemas Oficiales Automáticamente
+                            Auto-asignar esquemas recomendados a mis secciones
                         </button>
                     </div>
                 </div>
@@ -291,14 +319,14 @@
 
                 <!-- PESTAÑA 2: RÚBRICAS DE SOCIALIZACIÓN -->
                 <div v-if="tabEvaluacion === 'rubricas'">
-                    <div class="card border-0 shadow-sm mb-4 card-themed">
+                    <div class="card border-0 shadow-sm mb-3 card-themed">
                         <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
                             <div class="d-flex align-items-center gap-3">
                                 <span class="fs-1 text-danger">📋</span>
                                 <div>
-                                    <h5 class="fw-bold mb-1">Rúbricas Oficiales de Socialización (PNFI)</h5>
+                                    <h5 class="fw-bold mb-1">Rúbricas Oficiales de Socialización (PNFI — PST 2018)</h5>
                                     <p class="text-muted small mb-0">
-                                        Opcional al inicio del semestre, <strong>obligatorio antes de programar la defensa</strong>. Las rúbricas base del PNFI vienen precargadas y puedes ajustar sus criterios según tus secciones.
+                                        Precargadas automáticamente según normativa del PNFI para evaluar las socializaciones finales (Docente, Jurado, Comunidad y Estudiante). Filtra por Trayecto y Actor para revisar solo las que necesitas.
                                     </p>
                                 </div>
                             </div>
@@ -308,13 +336,68 @@
                         </div>
                     </div>
 
-                    <div v-if="rubricas.length === 0" class="card border-0 shadow-sm p-5 text-center text-muted card-themed">
+                    <!-- Filtros de Rúbricas: Trayecto y Actor -->
+                    <div class="card border-0 shadow-sm mb-4 card-themed">
+                        <div class="card-body py-3">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold text-muted mb-1">
+                                        <i class="bi bi-layers me-1 text-danger"></i>Filtrar por Trayecto
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm rounded-pill fw-semibold"
+                                            :class="filtroTrayectoRubrica === '' ? 'btn-danger' : 'btn-outline-secondary'"
+                                            @click="filtroTrayectoRubrica = ''"
+                                        >
+                                            Todos
+                                        </button>
+                                        <button
+                                            v-for="t in [1, 2, 3, 4]"
+                                            :key="t"
+                                            type="button"
+                                            class="btn btn-sm rounded-pill fw-semibold"
+                                            :class="String(filtroTrayectoRubrica) === String(t) ? 'btn-danger' : 'btn-outline-secondary'"
+                                            @click="filtroTrayectoRubrica = String(t)"
+                                        >
+                                            Trayecto {{ ['I', 'II', 'III', 'IV'][t - 1] }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold text-muted mb-1">
+                                        <i class="bi bi-person-badge me-1 text-danger"></i>Filtrar por Actor Evaluador
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button
+                                            v-for="act in opcionesActorRubrica"
+                                            :key="act.value"
+                                            type="button"
+                                            class="btn btn-sm rounded-pill fw-semibold"
+                                            :class="filtroActorRubrica === act.value ? 'btn-dark' : 'btn-outline-secondary'"
+                                            @click="filtroActorRubrica = act.value"
+                                        >
+                                            {{ act.label }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-2 text-md-end">
+                                    <span class="badge bg-secondary-subtle text-body border px-3 py-2 rounded-pill">
+                                        {{ rubricasFiltradas.length }} de {{ rubricas.length }} rúbricas
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="rubricasFiltradas.length === 0" class="card border-0 shadow-sm p-5 text-center text-muted card-themed">
                         <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
-                        No hay rúbricas cargadas para tus trayectos.
+                        No hay rúbricas que coincidan con el Trayecto y Actor seleccionados.
                     </div>
 
                     <div class="row g-3">
-                        <div v-for="rub in rubricas" :key="rub.id_rubrica" class="col-12 col-lg-6">
+                        <div v-for="rub in rubricasFiltradas" :key="rub.id_rubrica" class="col-12 col-lg-6">
                             <div class="card border-0 shadow-sm h-100 card-themed">
                                 <div class="card-header border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center bg-transparent flex-wrap gap-2">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -717,6 +800,7 @@ import { Link, useForm, usePage } from '@inertiajs/vue3'
 import bootstrap from 'bootstrap/dist/js/bootstrap.bundle.min.js'
 import SidebarProfesor from "@/Components/SidebarProfesor.vue"
 import SelectBuscable from "@/Components/SelectBuscable.vue"
+import { confirmarAccion } from "@/utils/dialogo"
 
 const props = defineProps({
     esquemas: { type: Array, default: () => [] },
@@ -728,6 +812,38 @@ const props = defineProps({
 })
 
 const tabEvaluacion = ref('esquemas');
+
+const primerTrayectoProfesor = (() => {
+    const primeraSec = props.secciones?.[0];
+    const t = Number(primeraSec?.sec_id_tra || primeraSec?.trayecto?.tra_numero || 0);
+    return t >= 1 && t <= 4 ? String(t) : "";
+})();
+
+const filtroTrayectoRubrica = ref(primerTrayectoProfesor);
+const filtroActorRubrica = ref("");
+const opcionesActorRubrica = [
+    { value: "", label: "Todos" },
+    { value: "docente", label: "Docente" },
+    { value: "jurado", label: "Jurado" },
+    { value: "comunidad", label: "Comunidad" },
+    { value: "estudiante", label: "Estudiante" },
+];
+
+const rubricasFiltradas = computed(() => {
+    return (props.rubricas || []).filter((rub) => {
+        if (filtroTrayectoRubrica.value && String(rub.id_trayecto) !== String(filtroTrayectoRubrica.value)) {
+            return false;
+        }
+        if (filtroActorRubrica.value) {
+            const rol = String(rub.rol_evaluador || "").toLowerCase();
+            if (filtroActorRubrica.value === "docente") {
+                return rol.includes("docente") || rol === "tutor";
+            }
+            return rol.includes(filtroActorRubrica.value);
+        }
+        return true;
+    });
+});
 
 const seccionesSinEsquema = computed(() => {
     const assignedSecIds = new Set();
@@ -1093,8 +1209,8 @@ const guardarEsquema = () => {
     }
 }
 
-const eliminarEsquema = (id) => {
-    if (confirm('¿Deseas desactivar este esquema de evaluación?')) {
+const eliminarEsquema = async (id) => {
+    if (await confirmarAccion('¿Deseas desactivar este esquema de evaluación?', 'Desactivar esquema', { tipo: 'danger' })) {
         form.delete(`/profesor/esquemas-evaluacion/${id}`)
     }
 }
@@ -1113,8 +1229,8 @@ const guardarAsignacion = () => {
     })
 }
 
-const desasignarSeccion = (esqId, secId, lapso) => {
-    if (confirm('¿Deseas desasignar esta sección del esquema?')) {
+const desasignarSeccion = async (esqId, secId, lapso) => {
+    if (await confirmarAccion('¿Deseas desasignar esta sección del esquema?', 'Desasignar sección', { tipo: 'danger' })) {
         formAsignar.esq_sec_id_esq = esqId
         formAsignar.esq_sec_id_sec = secId
         formAsignar.esq_sec_lapso = lapso || 'semestre_1'

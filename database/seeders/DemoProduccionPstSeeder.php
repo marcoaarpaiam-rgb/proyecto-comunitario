@@ -236,7 +236,7 @@ class DemoProduccionPstSeeder extends Seeder
                         'usu_telefono'         => '0412' . substr($ci, -7),
                         'usu_tiene_acceso'     => false,
                         'usu_username'         => $ci,
-                        'usu_password'         => $passDefault,
+                        'usu_password'         => Hash::make($ci),
                         'usu_status'           => true,
                         'usu_estado_academico' => 'regular',
                     ], null);
@@ -340,7 +340,7 @@ class DemoProduccionPstSeeder extends Seeder
                         'usu_telefono'        => '0412' . substr($ci, -7),
                         'usu_tiene_acceso'    => false,
                         'usu_username'        => $ci,
-                        'usu_password'        => $passDefault,
+                        'usu_password'        => Hash::make($ci),
                         'usu_status'          => true,
                     ], null);
                     DB::table('estudiante_seccion')->updateOrInsert(
@@ -653,7 +653,12 @@ class DemoProduccionPstSeeder extends Seeder
                 ['ein_es_lider' => $esLider, 'ein_fecha_ingreso' => $now->toDateString(), 'ein_status' => true, 'ein_created_at' => $now, 'ein_updated_at' => $now, 'ein_id_usu_created' => $cfg['prof_id']]
             );
             if ($esLider) {
-                DB::table('usuario')->where('usu_id', $uid)->update(['usu_tiene_acceso' => true]);
+                $cedActual = DB::table('usuario')->where('usu_id', $uid)->value('usu_cedula');
+                DB::table('usuario')->where('usu_id', $uid)->update([
+                    'usu_tiene_acceso' => true,
+                    'usu_username'     => $cedActual,
+                    'usu_password'     => Hash::make($cedActual),
+                ]);
                 DB::table('usuario_rol')->updateOrInsert(
                     ['uro_id_usu' => $uid, 'uro_id_rol' => $cfg['rol_lider_id']],
                     ['uro_fecha_inicio' => $now->toDateString(), 'uro_status' => true, 'uro_created_at' => $now]
@@ -731,7 +736,7 @@ class DemoProduccionPstSeeder extends Seeder
                     'usu_cedula'   => $cedLider,
                     'usu_username' => $cedLider,
                     'usu_email'    => "lider.{$cedLider}@uptp.edu.ve",
-                    'usu_password' => Hash::make('password123'),
+                    'usu_password' => Hash::make($cedLider),
                 ]);
             }
         }
@@ -746,7 +751,12 @@ class DemoProduccionPstSeeder extends Seeder
                 ]);
             }
             if ($esLider) {
-                DB::table('usuario')->where('usu_id', $uid)->update(['usu_tiene_acceso' => true, 'usu_password' => Hash::make('password123')]);
+                $cedActual = DB::table('usuario')->where('usu_id', $uid)->value('usu_cedula');
+                DB::table('usuario')->where('usu_id', $uid)->update([
+                    'usu_tiene_acceso' => true,
+                    'usu_username'     => $cedActual,
+                    'usu_password'     => Hash::make($cedActual),
+                ]);
                 DB::table('usuario_rol')->updateOrInsert(
                     ['uro_id_usu' => $uid, 'uro_id_rol' => $extra['rol_lider_id']],
                     ['uro_fecha_inicio' => $now->toDateString(), 'uro_status' => true, 'uro_created_at' => $now]
@@ -812,7 +822,12 @@ class DemoProduccionPstSeeder extends Seeder
         // Promover entrante si saliente aún figura como líder, y retirar al último
         DB::table('equipo_integrante')->where('ein_id_equ', $equId)->update(['ein_es_lider' => false]);
         DB::table('equipo_integrante')->where('ein_id_equ', $equId)->where('ein_id_usu', $entranteUid)->update(['ein_es_lider' => true, 'ein_status' => true]);
-        DB::table('usuario')->where('usu_id', $entranteUid)->update(['usu_tiene_acceso' => true, 'usu_password' => Hash::make('password123')]);
+        $cedEntrante = DB::table('usuario')->where('usu_id', $entranteUid)->value('usu_cedula');
+        DB::table('usuario')->where('usu_id', $entranteUid)->update([
+            'usu_tiene_acceso' => true,
+            'usu_username'     => $cedEntrante,
+            'usu_password'     => Hash::make($cedEntrante),
+        ]);
         DB::table('usuario_rol')->updateOrInsert(
             ['uro_id_usu' => $entranteUid, 'uro_id_rol' => $rolLiderId],
             ['uro_fecha_inicio' => $now->toDateString(), 'uro_status' => true, 'uro_created_at' => $now]

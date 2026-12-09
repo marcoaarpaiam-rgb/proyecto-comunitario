@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
                         else $n->not_url = '/lider/equipo';
                     } elseif ($user->esProfesor()) {
                         if (str_contains($msg, 'punto')) $n->not_url = '/profesor/puntos-control';
+                        elseif (str_contains($msg, 'comunidad') || str_contains($msg, 'comunitari') || str_contains($msg, 'postulaci') || str_contains($msg, 'vinculaci')) $n->not_url = '/profesor/equipos';
                         elseif (str_contains($msg, 'entregable')) $n->not_url = '/profesor/entregables';
                         elseif (str_contains($msg, 'socializaci')) $n->not_url = '/profesor/socializaciones';
                         else $n->not_url = '/profesor/equipos';
@@ -623,6 +624,9 @@ Route::middleware(['auth', 'rol:lider'])
     Route::post('solicitudes-catalogo',
         [\App\Http\Controllers\Shared\SolicitudCatalogoController::class, 'solicitar'])
         ->name('solicitudes-catalogo.store');
+    Route::post('cargos-comunitarios',
+        [App\Http\Controllers\Lider\LiderController::class, 'crearCargoRapido'])
+        ->name('cargos-comunitarios.store');
     Route::get('entregables',
         [App\Http\Controllers\Lider\LiderController::class, 'entregables'])
         ->name('entregables.index');
@@ -711,6 +715,8 @@ Route::get('/evaluacion-jurado/{token}', [EvaluacionTrayectoController::class, '
     ->name('evaluaciones.jurado.panel');
 Route::post('/evaluacion-jurado/{token}/verificar-pin', [EvaluacionTrayectoController::class, 'verificarPinJurado'])
     ->name('evaluaciones.jurado.verificar-pin');
+Route::get('/evaluacion-jurado/{token}/buscar-evaluador/{cedula}', [EvaluacionTrayectoController::class, 'buscarEvaluadorPorCedula'])
+    ->name('evaluaciones.jurado.buscar-evaluador');
 Route::post('/evaluacion-jurado/{token}/calificar', [EvaluacionTrayectoController::class, 'guardarCalificacionJurado'])
     ->name('evaluaciones.jurado.calificar');
 Route::get('/evaluacion-jurado/{token}/planilla-pdf', [EvaluacionTrayectoController::class, 'exportarPlanillaJuradoPorToken'])

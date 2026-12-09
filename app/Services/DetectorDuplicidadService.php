@@ -66,7 +66,6 @@ class DetectorDuplicidadService
                 continue;
             }
 
-            // 1. Coincidencia exacta
             if ($tituloNormalizado === $tituloPrevio) {
                 $maxSimilitud = 100.0;
                 $proyectoCoincidente = $prev;
@@ -74,22 +73,9 @@ class DetectorDuplicidadService
                 break;
             }
 
-            // 2. Similitud textual
-            similar_text($tituloNormalizado, $tituloPrevio, $percent);
+            $similitudCalculada = $this->calcularSimilitudTitulos($tituloNormalizado, $tituloPrevio, $palabrasConsultadas);
 
-            // 3. Coincidencia de palabras clave
-            $palabrasPrevias = array_filter(
-                explode(' ', preg_replace('/[^\p{L}\p{N}\s]/u', '', $tituloPrevio)),
-                fn($w) => mb_strlen($w) >= 4
-            );
-            $interseccion = array_intersect($palabrasConsultadas, $palabrasPrevias);
-            $scorePalabras = count($palabrasConsultadas) > 0
-                ? (count($interseccion) / count($palabrasConsultadas)) * 100
-                : 0;
-
-            $similitudCalculada = max($percent, $scorePalabras);
-
-            // 4. Mismo tipo de proyecto en la comunidad incrementa la ponderación temática
+            // Mismo tipo de proyecto en la comunidad incrementa la ponderación temática
             if ($idTipoProyecto && $prev->pco_id_tpr == $idTipoProyecto) {
                 $similitudCalculada = max($similitudCalculada, 55.0);
             }
@@ -157,6 +143,36 @@ class DetectorDuplicidadService
     }
 
     /**
+     * Calcula el porcentaje de similitud textual y por palabras clave (>= 4 letras) entre dos títulos.
+     */
+    private function calcularSimilitudTitulos(string $tituloA, string $tituloB, ?array $palabrasA = null): float
+    {
+        if ($tituloA === '' || $tituloB === '') {
+            return 0.0;
+        }
+        if ($tituloA === $tituloB) {
+            return 100.0;
+        }
+
+        similar_text($tituloA, $tituloB, $percent);
+
+        $palabrasA ??= array_filter(
+            explode(' ', preg_replace('/[^\p{L}\p{N}\s]/u', '', $tituloA)),
+            fn($w) => mb_strlen($w) >= 4
+        );
+        $palabrasB = array_filter(
+            explode(' ', preg_replace('/[^\p{L}\p{N}\s]/u', '', $tituloB)),
+            fn($w) => mb_strlen($w) >= 4
+        );
+        $interseccion = array_intersect($palabrasA, $palabrasB);
+        $scorePalabras = count($palabrasA) > 0
+            ? (count($interseccion) / count($palabrasA)) * 100
+            : 0.0;
+
+        return max($percent, $scorePalabras);
+    }
+
+    /**
      * Valida las reglas institucionales por modalidad de proyecto:
      * Nuevo, Continuación, Reingeniería, Reactivación (Aplazado / No Presentado).
      */
@@ -166,7 +182,9 @@ class DetectorDuplicidadService
         ?int $idProyectoPrevio,
         int $idEquipoActual,
         int $trayectoNumero,
-        ?string $justificacionTecnica = null
+        ?string $justificacionTecnica = null,
+        ?int $idTipoProyecto = null,
+        ?string $tituloActual = null
     ): array {
         $modalidad = ModalidadProyecto::find($idModalidad);
         $modNombre = mb_strtolower(trim($modalidad?->mpr_nombre ?? 'nuevo'), 'UTF-8');
@@ -181,7 +199,7 @@ class DetectorDuplicidadService
         $proyectosComunidad = ProyectoComunidad::where('pco_id_com', $idComunidad)
             ->where('pco_status', true)
             ->where('pco_id_equ', '!=', $idEquipoActual)
-            ->with(['equipo.seccion', 'equipo.trayecto', 'resultadoProyecto.estadoProyecto'])
+            ->with(['equipo.seccion', 'equipo.trayecto', 'tipoProyecto', 'resultadoProyecto.estadoProyecto'])
             ->get();
 
         // 1. MODALIDAD: NUEVO
@@ -212,8 +230,11 @@ class DetectorDuplicidadService
                 ];
             }
 
-            // Trayectos II, III y IV (Software): bloqueo estricto si ya existe proyecto activo o aprobado en la comunidad
-            $conflictoSoftware = $proyectosComunidad->first(function ($p) {
+            // Trayectos II, III y IV: solo bloquear si coincide el mismo Tipo de Proyecto o similitud temática >= 50%
+            $tipoProyectoObjetivo = $idTipoProyecto ?: \App\Models\TipoProyecto::obtenerIdPorTrayecto($trayectoNumero);
+            $tituloNormalizado = mb_strtolower(trim((string) ($tituloActual ?: Equipo::where('equ_id', $idEquipoActual)->value('equ_titulo') ?: '')), 'UTF-8');
+
+            $conflictoMismoTipoOTema = $proyectosComunidad->first(function ($p) use ($tipoProyectoObjetivo, $tituloNormalizado) {
                 if ($p->pco_cerrado_aplazado) {
                     return false;
                 }
@@ -226,15 +247,27 @@ class DetectorDuplicidadService
                 if ($esAplazadoONoPres) {
                     return false;
                 }
-                return ($p->equipo?->equ_status ?? false) || str_contains($estadoNombre, 'aprobado') || $p->pco_comunidad_aprobada;
+                $estaActivoOAprobado = ($p->equipo?->equ_status ?? false) || str_contains($estadoNombre, 'aprobado') || $p->pco_comunidad_aprobada;
+                if (!$estaActivoOAprobado) {
+                    return false;
+                }
+
+                $mismoTipo = $tipoProyectoObjetivo && (int) $p->pco_id_tpr === (int) $tipoProyectoObjetivo;
+                $similitud = $this->calcularSimilitudTitulos(
+                    $tituloNormalizado,
+                    mb_strtolower(trim((string) ($p->equipo?->equ_titulo ?? '')), 'UTF-8')
+                );
+
+                return $mismoTipo || $similitud >= 50.0;
             });
 
-            if ($conflictoSoftware) {
-                $cod = $conflictoSoftware->equipo?->equ_codigo ?? 'Existente';
+            if ($conflictoMismoTipoOTema) {
+                $cod = $conflictoMismoTipoOTema->equipo?->equ_codigo ?? 'Existente';
+                $tipoNom = $conflictoMismoTipoOTema->tipoProyecto?->tpr_nombre ?? 'mismo tipo de proyecto';
                 return [
                     'es_valido'       => false,
                     'campo_error'     => 'pco_id_com',
-                    'mensaje_error'   => "Esta comunidad ya tiene un proyecto de Software activo o aprobado ({$cod}). Para Trayectos II, III y IV debes seleccionar Continuación, Reingeniería o Reactivación según corresponda.",
+                    'mensaje_error'   => "Esta comunidad ya posee un proyecto activo o aprobado del tipo «{$tipoNom}» o con temática equivalente ({$cod}). Para ese mismo tipo debes seleccionar Continuación, Reingeniería o Reactivación según corresponda (puedes registrar «Nuevo» solo si corresponde a un tipo de proyecto distinto).",
                     'pco_id_previo'   => null,
                     'alerta_amarilla' => null,
                 ];

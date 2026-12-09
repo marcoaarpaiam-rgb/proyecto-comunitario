@@ -232,6 +232,9 @@
                                                     {{ radarLider.proyectos_activos?.length || 0 }} activos &bull; {{ radarLider.proyectos_culminados?.length || 0 }} culminados
                                                 </span>
                                             </div>
+                                            <p class="text-muted mb-2" style="font-size: 0.74rem; line-height: 1.35;">
+                                                <strong>¿Cómo funciona el Radar?</strong> Trayecto I solo muestra alerta preventiva; Trayectos II–IV permiten <strong>Nuevo</strong> si el Tipo de Proyecto es distinto al existente y exigen <strong>Continuación</strong>, <strong>Reingeniería</strong> o <strong>Reactivación</strong> cuando coincide el mismo tipo o título.
+                                            </p>
 
                                             <!-- Alerta de Similitud / Duplicidad -->
                                             <div
@@ -335,23 +338,33 @@
                                     </label>
                                     <button
                                         type="button"
-                                        class="btn btn-sm btn-outline-secondary rounded-pill px-3"
-                                        @click="abrirSolicitudCatalogo('cargo')"
+                                        class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold"
+                                        @click="abrirCargoRapido('post')"
                                     >
-                                        <i class="bi bi-briefcase me-1"></i>¿Falta un cargo? Solicitar creación
+                                        <i class="bi bi-plus-circle me-1"></i>Nuevo Cargo Comunitario
                                     </button>
                                 </div>
 
-                                <!-- Solicitud de nuevo cargo comunitario -->
-                                <div v-if="mostrarFormSolicitud === 'cargo'" class="p-3 mb-3 rounded-3 border bg-light">
+                                <!-- Creación directa e instantánea de nuevo cargo comunitario -->
+                                <div v-if="mostrarFormCargoRapido === 'post'" class="p-3 mb-3 rounded-3 border border-danger-subtle bg-light">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <strong class="small text-danger"><i class="bi bi-briefcase-fill me-1"></i>Solicitar Nuevo Cargo Comunitario</strong>
-                                        <button type="button" class="btn-close btn-sm" @click="mostrarFormSolicitud = ''"></button>
+                                        <strong class="small text-danger"><i class="bi bi-briefcase-fill me-1"></i>Agregar Nuevo Cargo Comunitario al Catálogo</strong>
+                                        <button type="button" class="btn-close btn-sm" @click="mostrarFormCargoRapido = ''"></button>
                                     </div>
                                     <div class="input-group input-group-sm">
-                                        <input v-model="formSolicitud.sol_nombre" type="text" class="form-control" placeholder="Nombre del cargo comunitario..." />
-                                        <button type="button" class="btn btn-danger fw-bold" :disabled="enviandoSolicitud" @click="enviarSolicitudCatalogo">Enviar Solicitud</button>
+                                        <input
+                                            v-model="nuevoCargoRapidoNombre"
+                                            type="text"
+                                            class="form-control"
+                                            placeholder="Ej: Presidente de Junta Comunal, Director(a)..."
+                                            @keydown.enter.prevent="guardarCargoRapido('post')"
+                                        />
+                                        <button type="button" class="btn btn-danger fw-bold" :disabled="guardandoCargoRapido" @click="guardarCargoRapido('post')">
+                                            <span v-if="guardandoCargoRapido" class="spinner-border spinner-border-sm me-1"></span>
+                                            Guardar y Seleccionar
+                                        </button>
                                     </div>
+                                    <div v-if="errorCargoRapido" class="text-danger small mt-1">{{ errorCargoRapido }}</div>
                                 </div>
 
                                 <div class="row g-2">
@@ -361,8 +374,12 @@
                                             <input
                                                 v-model="formPost.rco_cedula"
                                                 type="text"
+                                                inputmode="numeric"
+                                                pattern="[0-9]*"
+                                                maxlength="15"
                                                 class="form-control"
-                                                placeholder="Ej: 15123456"
+                                                placeholder="Solo números (Ej: 15123456)"
+                                                @input="formPost.rco_cedula = sanitizarDigitos($event.target.value, 15)"
                                                 @blur="buscarPersonaPorCedula(formPost.rco_cedula, 'post')"
                                                 required
                                             />
@@ -377,8 +394,10 @@
                                         <input
                                             v-model="formPost.rco_rif"
                                             type="text"
+                                            maxlength="15"
                                             class="form-control form-control-sm"
                                             placeholder="Ej: V-15123456-0"
+                                            @input="formPost.rco_rif = sanitizarRif($event.target.value)"
                                             required
                                         />
                                     </div>
@@ -406,8 +425,12 @@
                                         <input
                                             v-model="formPost.rco_telefono"
                                             type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]*"
+                                            maxlength="15"
                                             class="form-control form-control-sm"
-                                            placeholder="0412-1234567"
+                                            placeholder="Solo números (04121234567)"
+                                            @input="formPost.rco_telefono = sanitizarDigitos($event.target.value, 15)"
                                             required
                                         />
                                     </div>
@@ -530,51 +553,112 @@
                                             <div class="fw-bold small text-uppercase text-muted mb-2">
                                                 <i class="bi bi-journal-text text-danger me-1"></i>Componente de Investigación *
                                             </div>
-                                            <div class="row g-2">
+                                            <div class="row g-3">
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-semibold">Proceso de Investigación *</label>
+                                                    <label class="form-label small fw-semibold mb-1">
+                                                        Proceso de Investigación *
+                                                        <i class="bi bi-info-circle text-muted ms-1" title="Modo en que el equipo y la comunidad abordan la problemática."></i>
+                                                    </label>
+                                                    <select
+                                                        v-model="selProceso"
+                                                        class="form-select form-select-sm"
+                                                        @change="onSelectInvestigacion('proceso', selProceso)"
+                                                        required
+                                                    >
+                                                        <option value="">Seleccionar proceso...</option>
+                                                        <option v-for="op in opcionesProcesoInv" :key="op" :value="op">{{ op }}</option>
+                                                        <option value="__OTRO__">Otro (especificar)...</option>
+                                                    </select>
                                                     <input
+                                                        v-if="selProceso === '__OTRO__'"
                                                         v-model="formPost.pco_proceso_investigacion"
                                                         type="text"
-                                                        class="form-control form-control-sm"
+                                                        class="form-control form-control-sm mt-1"
                                                         maxlength="150"
-                                                        placeholder="Ej. Investigación Acción Participativa (IAP)"
+                                                        placeholder="Escribe el proceso de investigación..."
                                                         required
                                                     />
+                                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                                        Define el abordaje participativo junto a la comunidad (ej. IAPT o Proyecto Factible).
+                                                    </small>
                                                 </div>
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-semibold">Tipo de Investigación *</label>
+                                                    <label class="form-label small fw-semibold mb-1">
+                                                        Tipo de Investigación *
+                                                        <i class="bi bi-info-circle text-muted ms-1" title="Alcance y naturaleza técnica del estudio realizado."></i>
+                                                    </label>
+                                                    <select
+                                                        v-model="selTipo"
+                                                        class="form-select form-select-sm"
+                                                        @change="onSelectInvestigacion('tipo', selTipo)"
+                                                        required
+                                                    >
+                                                        <option value="">Seleccionar tipo...</option>
+                                                        <option v-for="op in opcionesTipoInv" :key="op" :value="op">{{ op }}</option>
+                                                        <option value="__OTRO__">Otro (especificar)...</option>
+                                                    </select>
                                                     <input
+                                                        v-if="selTipo === '__OTRO__'"
                                                         v-model="formPost.pco_tipo_investigacion"
                                                         type="text"
-                                                        class="form-control form-control-sm"
+                                                        class="form-control form-control-sm mt-1"
                                                         maxlength="150"
-                                                        placeholder="Ej. Descriptiva / Tecnológica / De Campo"
+                                                        placeholder="Escribe el tipo de investigación..."
                                                         required
                                                     />
+                                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                                        Naturaleza del estudio: tecnológico aplicado, descriptivo de campo o diagnóstico.
+                                                    </small>
                                                 </div>
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-semibold">Enfoque *</label>
+                                                    <label class="form-label small fw-semibold mb-1">
+                                                        Enfoque de Investigación *
+                                                        <span v-if="etiquetaSemestreEnfoque" class="badge bg-info-subtle text-info-emphasis border ms-1" style="font-size: 0.65rem;">
+                                                            Sugerido ({{ etiquetaSemestreEnfoque }})
+                                                        </span>
+                                                    </label>
                                                     <select
                                                         v-model="formPost.pco_enfoque_investigacion"
                                                         class="form-select form-select-sm"
                                                         required
                                                     >
                                                         <option value="">Seleccionar enfoque...</option>
-                                                        <option value="Cuantitativo">Cuantitativo</option>
                                                         <option value="Cualitativo">Cualitativo</option>
+                                                        <option value="Cuantitativo">Cuantitativo</option>
+                                                        <option value="Mixto">Mixto</option>
+                                                        <option value="Sociocrítico">Sociocrítico</option>
                                                     </select>
+                                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                                        Cualitativo en semestre impar, Cuantitativo en par (editable si aplica Mixto o Sociocrítico).
+                                                    </small>
                                                 </div>
                                                 <div class="col-md-6">
-                                                    <label class="form-label small fw-semibold">Metodología Empleada *</label>
+                                                    <label class="form-label small fw-semibold mb-1">
+                                                        Metodología Empleada *
+                                                        <i class="bi bi-info-circle text-muted ms-1" title="Marco de desarrollo de software o gestión técnica aplicado."></i>
+                                                    </label>
+                                                    <select
+                                                        v-model="selMetodologia"
+                                                        class="form-select form-select-sm"
+                                                        @change="onSelectInvestigacion('metodologia', selMetodologia)"
+                                                        required
+                                                    >
+                                                        <option value="">Seleccionar metodología...</option>
+                                                        <option v-for="op in opcionesMetodologiaInv" :key="op" :value="op">{{ op }}</option>
+                                                        <option value="__OTRO__">Otro (especificar)...</option>
+                                                    </select>
                                                     <input
+                                                        v-if="selMetodologia === '__OTRO__'"
                                                         v-model="formPost.pco_metodologia_investigacion"
                                                         type="text"
-                                                        class="form-control form-control-sm"
+                                                        class="form-control form-control-sm mt-1"
                                                         maxlength="150"
-                                                        placeholder="Ej. Scrum / RUP / Metodología Cascada"
+                                                        placeholder="Escribe la metodología empleada..."
                                                         required
                                                     />
+                                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                                        Marco de trabajo para construir la solución (ej. MeRinde, Scrum, RUP o Cascada).
+                                                    </small>
                                                 </div>
                                             </div>
                                         </div>
@@ -901,9 +985,13 @@
                                     <div class="input-group input-group-sm">
                                         <input
                                             type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]*"
+                                            maxlength="15"
                                             class="form-control"
                                             v-model="formResponsable.rco_cedula"
-                                            placeholder="Ej: 15123456"
+                                            placeholder="Solo números (Ej: 15123456)"
+                                            @input="formResponsable.rco_cedula = sanitizarDigitos($event.target.value, 15)"
                                             @blur="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')"
                                         />
                                         <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')">
@@ -915,9 +1003,11 @@
                                     <label class="form-label small fw-bold">RIF *</label>
                                     <input
                                         type="text"
+                                        maxlength="15"
                                         class="form-control form-control-sm"
                                         v-model="formResponsable.rco_rif"
                                         placeholder="Ej: V-15123456-0"
+                                        @input="formResponsable.rco_rif = sanitizarRif($event.target.value)"
                                     />
                                 </div>
                                 <div class="col-md-6">
@@ -939,7 +1029,16 @@
                                     />
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold">Cargo Comunitario (Catálogo) *</label>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="form-label small fw-bold mb-0">Cargo Comunitario *</label>
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-danger fw-bold text-decoration-none" style="font-size: 0.72rem;" @click="abrirCargoRapido('resp')">
+                                            + Nuevo Cargo
+                                        </button>
+                                    </div>
+                                    <div v-if="mostrarFormCargoRapido === 'resp'" class="input-group input-group-sm mb-1">
+                                        <input v-model="nuevoCargoRapidoNombre" type="text" class="form-control" placeholder="Nombre del cargo..." @keydown.enter.prevent="guardarCargoRapido('resp')" />
+                                        <button type="button" class="btn btn-danger fw-bold" :disabled="guardandoCargoRapido" @click="guardarCargoRapido('resp')">Guardar</button>
+                                    </div>
                                     <SelectBuscable
                                         v-model="formResponsable.rco_cargo"
                                         :options="opcionesCargosComunitarios"
@@ -952,9 +1051,13 @@
                                     <label class="form-label small fw-bold">Teléfono *</label>
                                     <input
                                         type="text"
+                                        inputmode="numeric"
+                                        pattern="[0-9]*"
+                                        maxlength="15"
                                         class="form-control form-control-sm"
                                         v-model="formResponsable.rco_telefono"
-                                        placeholder="0412-1234567"
+                                        placeholder="Solo números (04121234567)"
+                                        @input="formResponsable.rco_telefono = sanitizarDigitos($event.target.value, 15)"
                                     />
                                 </div>
                                 <div class="col-12">
@@ -1008,6 +1111,7 @@ import SidebarLider from "@/Components/SidebarLider.vue";
 import ModalConfirmar from "@/Components/ModalConfirmar.vue";
 import BannerComunidadPendiente from "@/Components/BannerComunidadPendiente.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import { alertaSistema } from "@/utils/dialogo";
 
 const page = usePage();
 const sidebarOpen = ref(false);
@@ -1042,13 +1146,67 @@ const props = defineProps({
     modalidades: { type: Array, default: () => [] },
 });
 
+const cargosLocales = ref([...(props.cargosComunitarios || [])]);
+watch(() => props.cargosComunitarios, (nv) => {
+    cargosLocales.value = [...(nv || [])];
+});
+
 const opcionesCargosComunitarios = computed(() => [
     { value: "", label: "Seleccionar cargo..." },
-    ...(props.cargosComunitarios || []).map((c) => ({
+    ...(cargosLocales.value || []).map((c) => ({
         value: c.ccc_nombre,
         label: c.ccc_nombre,
     })),
 ]);
+
+const sanitizarDigitos = (val, maxLen = 15) => String(val || "").replace(/\D/g, "").slice(0, maxLen);
+const sanitizarRif = (val) => String(val || "").toUpperCase().replace(/[^VEJGP0-9-]/g, "").slice(0, 15);
+
+const mostrarFormCargoRapido = ref("");
+const nuevoCargoRapidoNombre = ref("");
+const guardandoCargoRapido = ref(false);
+const errorCargoRapido = ref("");
+
+const abrirCargoRapido = (destino) => {
+    mostrarFormCargoRapido.value = mostrarFormCargoRapido.value === destino ? "" : destino;
+    nuevoCargoRapidoNombre.value = "";
+    errorCargoRapido.value = "";
+};
+
+const guardarCargoRapido = async (destino) => {
+    const nom = nuevoCargoRapidoNombre.value.trim();
+    if (nom.length < 3) {
+        errorCargoRapido.value = "Ingresa al menos 3 caracteres para el cargo.";
+        return;
+    }
+    const ya = cargosLocales.value.find((c) => (c.ccc_nombre || "").trim().toLowerCase() === nom.toLowerCase());
+    if (ya) {
+        if (destino === "post") formPost.value.rco_cargo = ya.ccc_nombre;
+        else formResponsable.value.rco_cargo = ya.ccc_nombre;
+        mostrarFormCargoRapido.value = "";
+        return;
+    }
+    guardandoCargoRapido.value = true;
+    errorCargoRapido.value = "";
+    try {
+        const res = await window.axios.post("/lider/cargos-comunitarios", { nombre: nom });
+        if (res.data?.success) {
+            if (!cargosLocales.value.some((c) => (c.ccc_nombre || "").trim().toLowerCase() === res.data.nombre.toLowerCase())) {
+                cargosLocales.value.push({ ccc_id: res.data.id, ccc_nombre: res.data.nombre });
+            }
+            if (destino === "post") formPost.value.rco_cargo = res.data.nombre;
+            else formResponsable.value.rco_cargo = res.data.nombre;
+            mostrarFormCargoRapido.value = "";
+            window.dispatchEvent(new CustomEvent("siscon:feedback", {
+                detail: { type: "success", title: "Cargo disponible", message: res.data.message || "Cargo agregado y seleccionado." },
+            }));
+        }
+    } catch (e) {
+        errorCargoRapido.value = e.response?.data?.message || e.response?.data?.errors?.nombre?.[0] || "Error al registrar el cargo.";
+    } finally {
+        guardandoCargoRapido.value = false;
+    }
+};
 
 const mostrarFormSolicitud = ref("");
 const enviandoSolicitud = ref(false);
@@ -1152,6 +1310,40 @@ const opcionesTiposProyecto = computed(() => [
     })),
 ]);
 
+const semestreSeccionNum = computed(() => {
+    const s = Number(props.equipo?.seccion?.sec_semestre || 0);
+    if (s > 0) return s;
+    const cod = String(props.equipo?.seccion?.sec_codigo || "");
+    const d = parseInt(cod.charAt(0), 10);
+    return Number.isNaN(d) ? 1 : d;
+});
+const enfoqueSugeridoPorSeccion = computed(() =>
+    semestreSeccionNum.value % 2 !== 0 ? "Cualitativo" : "Cuantitativo"
+);
+const etiquetaSemestreEnfoque = computed(() =>
+    semestreSeccionNum.value % 2 !== 0 ? "Semestre Impar" : "Semestre Par"
+);
+
+const opcionesProcesoInv = [
+    "Investigación Acción Participativa Transformadora (IAPT)",
+    "Investigación Acción Participativa (IAP)",
+    "Proyecto Factible",
+    "Desarrollo Tecnológico e Innovación",
+];
+const opcionesTipoInv = [
+    "Tecnológico Aplicado",
+    "Descriptiva de Campo",
+    "Proyectiva / Factible",
+    "Evaluativa / Diagnóstica",
+];
+const opcionesMetodologiaInv = [
+    "MeRinde (Metodología en Red para la Innovación y Desarrollo)",
+    "Scrum / Ágil",
+    "RUP (Proceso Unificado Racional)",
+    "XP (Programación Extrema)",
+    "Cascada / Ciclo de Vida Tradicional",
+];
+
 const formPost = ref({
     modo_comunidad: "catalogo",
     pco_id_com: props.equipo?.proyecto_comunidad?.pco_id_com || "",
@@ -1170,12 +1362,37 @@ const formPost = ref({
     pco_resumen: props.equipo?.proyecto_comunidad?.pco_resumen || "",
     pco_proceso_investigacion: props.equipo?.proyecto_comunidad?.pco_proceso_investigacion || "",
     pco_tipo_investigacion: props.equipo?.proyecto_comunidad?.pco_tipo_investigacion || "",
-    pco_enfoque_investigacion: props.equipo?.proyecto_comunidad?.pco_enfoque_investigacion || "",
+    pco_enfoque_investigacion: props.equipo?.proyecto_comunidad?.pco_enfoque_investigacion || enfoqueSugeridoPorSeccion.value,
     pco_metodologia_investigacion: props.equipo?.proyecto_comunidad?.pco_metodologia_investigacion || "",
     pco_id_tpr: tipoProyectoAuto.value?.tpr_id || props.equipo?.proyecto_comunidad?.pco_id_tpr || "",
     pco_id_mpr: props.equipo?.proyecto_comunidad?.pco_id_mpr || "",
     pco_id_pco_previo: props.equipo?.proyecto_comunidad?.pco_id_pco_previo || "",
 });
+
+const resolverSelInicial = (valor, lista) => {
+    if (!valor) return "";
+    return lista.includes(valor) ? valor : "__OTRO__";
+};
+const selProceso = ref(resolverSelInicial(formPost.value.pco_proceso_investigacion, opcionesProcesoInv));
+const selTipo = ref(resolverSelInicial(formPost.value.pco_tipo_investigacion, opcionesTipoInv));
+const selMetodologia = ref(resolverSelInicial(formPost.value.pco_metodologia_investigacion, opcionesMetodologiaInv));
+
+const onSelectInvestigacion = (campo, valorSel) => {
+    const mapa = {
+        proceso: { lista: opcionesProcesoInv, field: "pco_proceso_investigacion" },
+        tipo: { lista: opcionesTipoInv, field: "pco_tipo_investigacion" },
+        metodologia: { lista: opcionesMetodologiaInv, field: "pco_metodologia_investigacion" },
+    };
+    const cfg = mapa[campo];
+    if (!cfg) return;
+    if (valorSel === "__OTRO__") {
+        if (cfg.lista.includes(formPost.value[cfg.field])) {
+            formPost.value[cfg.field] = "";
+        }
+    } else {
+        formPost.value[cfg.field] = valorSel;
+    }
+};
 
 const modalidadNombre = computed(() => {
     const m = (props.modalidades || []).find((x) => String(x.mpr_id) === String(formPost.value.pco_id_mpr));
@@ -1236,17 +1453,20 @@ const alertaAmarillaNuevoTrayecto1 = computed(() => {
 
 const bloqueoNuevoSoftware = computed(() => {
     if (!esNuevoModalidad.value || trayectoNumero.value < 2 || !comunidadSeleccionadaObj.value) return "";
+    const tipoObjetivo = Number(tipoProyectoAuto.value?.tpr_id || formPost.value.pco_id_tpr || 0);
     const conflicto = proyectosComunidadOtros.value.find((p) => {
         if (p.pco_cerrado_aplazado) return false;
         const tra = Number(p.equipo?.equ_id_tra || p.equipo?.trayecto?.tra_numero || 0);
         if (tra > 0 && tra < 2) return false;
         const est = (p.resultado_proyecto?.estado_proyecto?.epr_nombre || "").toLowerCase();
         if (est.includes("aplazado") || est.includes("no presentado")) return false;
-        return Boolean(p.equipo?.equ_status) || est.includes("aprobado") || Boolean(p.pco_comunidad_aprobada);
+        const activoOAprobado = Boolean(p.equipo?.equ_status) || est.includes("aprobado") || Boolean(p.pco_comunidad_aprobada);
+        if (!activoOAprobado) return false;
+        return tipoObjetivo ? Number(p.pco_id_tpr) === tipoObjetivo : true;
     });
-    return conflicto
-        ? `Esta comunidad ya tiene un proyecto de Software activo o aprobado (${conflicto.equipo?.equ_codigo || "Existente"}). Selecciona Continuación, Reingeniería o Reactivación.`
-        : "";
+    if (!conflicto) return "";
+    const tipoNom = conflicto.tipo_proyecto?.tpr_nombre || "mismo tipo de proyecto";
+    return `Esta comunidad ya posee un proyecto activo o aprobado del tipo «${tipoNom}» (${conflicto.equipo?.equ_codigo || "Existente"}). Selecciona Continuación, Reingeniería o Reactivación para ese tipo.`;
 });
 
 const bloqueoIntegranteAplazado = computed(() => {
@@ -1305,7 +1525,7 @@ const enviarPostulacion = () => {
             (c) => (c.com_nombre || "").trim().toLowerCase() === nomLower
         );
         if (duplicada) {
-            alert("Ya existe una comunidad registrada con ese nombre en el catálogo. Selecciónala del listado existente.");
+            alertaSistema("Ya existe una comunidad registrada con ese nombre en el catálogo. Selecciónala del listado existente.", "Comunidad existente");
             return;
         }
     } else {
