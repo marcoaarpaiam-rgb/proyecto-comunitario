@@ -199,7 +199,7 @@
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label small fw-bold">Cédula de Identidad</label>
-                                        <input v-model="formInst.cedula_evaluador" type="text" class="form-control form-control-sm" :disabled="actaCerrada" />
+                                        <InputCedula v-model="formInst.cedula_evaluador" size="sm" :disabled="actaCerrada" placeholder="12345678" />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label small fw-bold">Cargo / Institución / Comunidad</label>
@@ -516,6 +516,7 @@ import SidebarProfesor from "@/Components/SidebarProfesor.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import InputCedula from "@/Components/InputCedula.vue";
 import InstrumentoEvaluacionForm from "@/Components/InstrumentoEvaluacionForm.vue";
 import { calcularNivelLogro } from "@/utils/nivelLogro";
 

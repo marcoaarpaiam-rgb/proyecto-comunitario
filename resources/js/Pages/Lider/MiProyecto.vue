@@ -62,17 +62,12 @@
                     </p>
                 </div>
 
-                <!-- Alertas de errores y mensajes flash -->
-                <div v-if="$page.props.flash?.error || Object.keys($page.props.errors || {}).length" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+                <!-- Alertas de errores de validación -->
+                <div v-if="Object.keys($page.props.errors || {}).length" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <span v-if="$page.props.flash?.error">{{ $page.props.flash.error }}</span>
-                    <ul v-else class="mb-0 ps-3">
+                    <ul class="mb-0 ps-3">
                         <li v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</li>
                     </ul>
-                </div>
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i>
-                    {{ $page.props.flash.success }}
                 </div>
 
                 <div v-if="!equipo" class="sc">
@@ -370,35 +365,28 @@
                                 <div class="row g-2">
                                     <div class="col-md-3">
                                         <label class="form-label small fw-semibold mb-1">Cédula (Búsqueda auto.) *</label>
-                                        <div class="input-group input-group-sm">
-                                            <input
-                                                v-model="formPost.rco_cedula"
-                                                type="text"
-                                                inputmode="numeric"
-                                                pattern="[0-9]*"
-                                                maxlength="15"
-                                                class="form-control"
-                                                placeholder="Solo números (Ej: 15123456)"
-                                                @input="formPost.rco_cedula = sanitizarDigitos($event.target.value, 15)"
-                                                @blur="buscarPersonaPorCedula(formPost.rco_cedula, 'post')"
-                                                required
-                                            />
-                                            <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formPost.rco_cedula, 'post')" title="Buscar por cédula">
-                                                <i class="bi bi-search"></i>
-                                            </button>
-                                        </div>
+                                        <InputCedula
+                                            v-model="formPost.rco_cedula"
+                                            size="sm"
+                                            placeholder="Solo números (Ej: 15123456)"
+                                            :required="true"
+                                            @blur="buscarPersonaPorCedula(formPost.rco_cedula, 'post')"
+                                        >
+                                            <template #append>
+                                                <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formPost.rco_cedula, 'post')" title="Buscar por cédula">
+                                                    <i class="bi bi-search"></i>
+                                                </button>
+                                            </template>
+                                        </InputCedula>
                                         <small v-if="mensajeBusquedaResp" class="text-success d-block mt-1" style="font-size: 0.72rem;">{{ mensajeBusquedaResp }}</small>
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label small fw-semibold mb-1">RIF *</label>
-                                        <input
+                                        <InputRif
                                             v-model="formPost.rco_rif"
-                                            type="text"
-                                            maxlength="15"
-                                            class="form-control form-control-sm"
-                                            placeholder="Ej: V-15123456-0"
-                                            @input="formPost.rco_rif = sanitizarRif($event.target.value)"
-                                            required
+                                            size="sm"
+                                            placeholder="8-9 dígitos (Ej: 151234560)"
+                                            :required="true"
                                         />
                                     </div>
                                     <div class="col-md-3">
@@ -614,22 +602,23 @@
                                                     <label class="form-label small fw-semibold mb-1">
                                                         Enfoque de Investigación *
                                                         <span v-if="etiquetaSemestreEnfoque" class="badge bg-info-subtle text-info-emphasis border ms-1" style="font-size: 0.65rem;">
-                                                            Sugerido ({{ etiquetaSemestreEnfoque }})
+                                                            Automático ({{ etiquetaSemestreEnfoque }})
                                                         </span>
                                                     </label>
-                                                    <select
-                                                        v-model="formPost.pco_enfoque_investigacion"
-                                                        class="form-select form-select-sm"
-                                                        required
-                                                    >
-                                                        <option value="">Seleccionar enfoque...</option>
-                                                        <option value="Cualitativo">Cualitativo</option>
-                                                        <option value="Cuantitativo">Cuantitativo</option>
-                                                        <option value="Mixto">Mixto</option>
-                                                        <option value="Sociocrítico">Sociocrítico</option>
-                                                    </select>
+                                                    <div class="input-group input-group-sm">
+                                                        <span class="input-group-text bg-light text-danger fw-bold" title="Asignado automáticamente por la paridad de la sección">
+                                                            <i class="bi bi-lock-fill"></i>
+                                                        </span>
+                                                        <input
+                                                            type="text"
+                                                            class="form-control bg-light fw-bold"
+                                                            :value="enfoqueSugeridoPorSeccion"
+                                                            readonly
+                                                            disabled
+                                                        />
+                                                    </div>
                                                     <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
-                                                        Cualitativo en semestre impar, Cuantitativo en par (editable si aplica Mixto o Sociocrítico).
+                                                        Asignado automáticamente por {{ etiquetaSemestreEnfoque }} (Semestre {{ semestreSeccionNum }}) de tu sección.
                                                     </small>
                                                 </div>
                                                 <div class="col-md-6">
@@ -982,32 +971,25 @@
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
                                     <label class="form-label small fw-bold">Cédula (Búsqueda auto.) *</label>
-                                    <div class="input-group input-group-sm">
-                                        <input
-                                            type="text"
-                                            inputmode="numeric"
-                                            pattern="[0-9]*"
-                                            maxlength="15"
-                                            class="form-control"
-                                            v-model="formResponsable.rco_cedula"
-                                            placeholder="Solo números (Ej: 15123456)"
-                                            @input="formResponsable.rco_cedula = sanitizarDigitos($event.target.value, 15)"
-                                            @blur="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')"
-                                        />
-                                        <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')">
-                                            <i class="bi bi-search"></i>
-                                        </button>
-                                    </div>
+                                    <InputCedula
+                                        v-model="formResponsable.rco_cedula"
+                                        size="sm"
+                                        placeholder="Solo números (Ej: 15123456)"
+                                        @blur="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')"
+                                    >
+                                        <template #append>
+                                            <button class="btn btn-outline-secondary" type="button" @click="buscarPersonaPorCedula(formResponsable.rco_cedula, 'resp')">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </template>
+                                    </InputCedula>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label small fw-bold">RIF *</label>
-                                    <input
-                                        type="text"
-                                        maxlength="15"
-                                        class="form-control form-control-sm"
+                                    <InputRif
                                         v-model="formResponsable.rco_rif"
-                                        placeholder="Ej: V-15123456-0"
-                                        @input="formResponsable.rco_rif = sanitizarRif($event.target.value)"
+                                        size="sm"
+                                        placeholder="8-9 dígitos (Ej: 151234560)"
                                     />
                                 </div>
                                 <div class="col-md-6">
@@ -1111,6 +1093,8 @@ import SidebarLider from "@/Components/SidebarLider.vue";
 import ModalConfirmar from "@/Components/ModalConfirmar.vue";
 import BannerComunidadPendiente from "@/Components/BannerComunidadPendiente.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import InputCedula from "@/Components/InputCedula.vue";
+import InputRif from "@/Components/InputRif.vue";
 import { alertaSistema } from "@/utils/dialogo";
 
 const page = usePage();
@@ -1362,7 +1346,7 @@ const formPost = ref({
     pco_resumen: props.equipo?.proyecto_comunidad?.pco_resumen || "",
     pco_proceso_investigacion: props.equipo?.proyecto_comunidad?.pco_proceso_investigacion || "",
     pco_tipo_investigacion: props.equipo?.proyecto_comunidad?.pco_tipo_investigacion || "",
-    pco_enfoque_investigacion: props.equipo?.proyecto_comunidad?.pco_enfoque_investigacion || enfoqueSugeridoPorSeccion.value,
+    pco_enfoque_investigacion: enfoqueSugeridoPorSeccion.value,
     pco_metodologia_investigacion: props.equipo?.proyecto_comunidad?.pco_metodologia_investigacion || "",
     pco_id_tpr: tipoProyectoAuto.value?.tpr_id || props.equipo?.proyecto_comunidad?.pco_id_tpr || "",
     pco_id_mpr: props.equipo?.proyecto_comunidad?.pco_id_mpr || "",
@@ -1557,6 +1541,7 @@ const enviarPostulacion = () => {
     if (tipoProyectoAuto.value?.tpr_id) {
         formPost.value.pco_id_tpr = tipoProyectoAuto.value.tpr_id;
     }
+    formPost.value.pco_enfoque_investigacion = enfoqueSugeridoPorSeccion.value;
     enviandoPostulacion.value = true;
     router.post("/lider/proyecto/postular", formPost.value, {
         preserveScroll: true,

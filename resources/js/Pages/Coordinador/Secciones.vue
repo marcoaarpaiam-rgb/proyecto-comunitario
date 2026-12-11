@@ -94,21 +94,13 @@
                 </div>
 
                 <div
-                    v-if="$page.props.flash?.error || Object.keys($page.props.errors || {}).length"
+                    v-if="Object.keys($page.props.errors || {}).length"
                     class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"
                 >
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <span v-if="$page.props.flash?.error">{{ $page.props.flash.error }}</span>
-                    <ul v-else class="mb-0 ps-3">
+                    <ul class="mb-0 ps-3">
                         <li v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</li>
                     </ul>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-                <div
-                    v-if="$page.props.flash?.success"
-                    class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-3"
-                >
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 

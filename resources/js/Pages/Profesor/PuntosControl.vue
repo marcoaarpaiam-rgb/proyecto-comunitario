@@ -114,21 +114,6 @@
                     </div>
                 </div>
 
-                <!-- Alertas Flash / Validación -->
-                <div
-                    v-if="$page.props.flash?.error"
-                    class="alert alert-danger alert-dismissible fade show py-2 px-3 small mb-3"
-                    role="alert"
-                >
-                    <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ $page.props.flash.error }}
-                </div>
-                <div
-                    v-if="$page.props.flash?.success"
-                    class="alert alert-success alert-dismissible fade show py-2 px-3 small mb-3"
-                    role="alert"
-                >
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                </div>
                 <div
                     v-if="Object.keys($page.props.errors || {}).length > 0"
                     class="alert alert-danger py-2 px-3 small mb-3"

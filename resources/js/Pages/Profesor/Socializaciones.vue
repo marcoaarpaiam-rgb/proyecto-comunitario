@@ -107,12 +107,6 @@
                     </div>
                 </div>
 
-                <div v-if="$page.props.flash?.error" class="alert alert-danger py-2 px-3 small mb-3">
-                    <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ $page.props.flash.error }}
-                </div>
-                <div v-if="$page.props.flash?.success" class="alert alert-success py-2 px-3 small mb-3">
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                </div>
                 <div v-if="Object.keys($page.props.errors || {}).length > 0" class="alert alert-danger py-2 px-3 small mb-3">
                     <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Corrige los siguientes errores:</div>
                     <ul class="mb-0 ps-3">
@@ -324,111 +318,102 @@
                                             >
                                         </template>
                                     </td>
-                                    <td class="text-end pe-4">
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-dark fw-bold me-1"
-                                            @click="abrirDetalleEquipo(soc)"
-                                            title="Opciones completas del equipo, expediente y descargas"
-                                        >
-                                            <i class="bi bi-folder2-open me-1"></i>Opciones
-                                        </button>
-                                        <!-- Enlace al Módulo de Evaluación de los 4 Actores (Solo habilitado si ya tiene fecha de socialización final) -->
-                                        <template v-if="soc.tipo_socializacion?.tso_orden === 2">
-                                            <!-- Si tiene token de jurado activo -->
-                                            <template v-if="soc.soc_fecha && (soc.equipo?.proyecto_comunidad?.token_jurado || soc.equipo?.proyectoComunidad?.token_jurado)">
-                                                <a
-                                                    :href="'/evaluacion-jurado/' + (soc.equipo?.proyecto_comunidad?.token_jurado || soc.equipo?.proyectoComunidad?.token_jurado)"
-                                                    target="_blank"
-                                                    class="btn btn-sm btn-dark text-white fw-bold me-1"
-                                                    title="Abrir panel de jurado (12 horas)"
-                                                >
-                                                    <i class="bi bi-box-arrow-up-right me-1"></i>Ver Link
-                                                </a>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger text-white fw-bold me-1"
-                                                    @click="copiarLinkJuradoSoc(soc.equipo?.proyecto_comunidad?.token_jurado || soc.equipo?.proyectoComunidad?.token_jurado)"
-                                                    title="Copiar URL de 12 horas para enviar al Jurado"
-                                                >
-                                                    <i class="bi bi-clipboard me-1"></i>Copiar Link
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-outline-secondary me-1"
-                                                    @click="generarLinkDirecto(soc.equipo.equ_id)"
-                                                    title="Regenerar enlace de evaluación (12 horas nuevas)"
-                                                    :disabled="generandoLinkId === soc.equipo.equ_id"
-                                                >
-                                                    <i class="bi bi-arrow-repeat"></i>
-                                                </button>
-                                            </template>
+                                    <td class="text-end pe-4 text-nowrap">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <!-- Acción principal única según estado -->
                                             <button
-                                                v-else-if="soc.soc_fecha && soc.equipo?.equ_id"
+                                                v-if="estaEvaluada(soc)"
                                                 type="button"
-                                                class="btn btn-sm btn-outline-dark fw-bold me-1"
-                                                @click="generarLinkDirecto(soc.equipo.equ_id)"
-                                                title="Generar enlace temporal de 12 horas para el jurado"
-                                                :disabled="generandoLinkId === soc.equipo.equ_id"
-                                            >
-                                                <span v-if="generandoLinkId === soc.equipo.equ_id" class="spinner-border spinner-border-sm me-1"></span>
-                                                <i v-else class="bi bi-link-45deg me-1"></i>Generar Link Jurado
-                                            </button>
-                                            <a
-                                                v-if="soc.soc_fecha && (soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id)"
-                                                :href="'/evaluaciones/recorrido/' + (soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id)"
-                                                class="btn btn-sm btn-outline-danger me-1"
-                                                title="Módulo de Evaluación de los 4 Actores y Rúbricas Oficiales"
-                                            >
-                                                <i class="bi bi-award-fill me-1"></i>Evaluación 4 Actores
-                                            </a>
-                                            <a
-                                                v-if="soc.equipo?.equ_id"
-                                                :href="'/evaluaciones/planilla-pdf/' + soc.equipo.equ_id"
-                                                target="_blank"
-                                                class="btn btn-sm btn-outline-primary me-1"
-                                                title="Exportar Planilla de Evaluación en blanco (PDF) para respaldo físico"
-                                            >
-                                                <i class="bi bi-file-earmark-pdf me-1"></i>Planilla PDF
-                                            </a>
-                                            <span
-                                                v-else-if="!soc.soc_fecha"
-                                                class="badge bg-warning text-dark border px-2 py-1 me-1"
-                                                title="Debe programar la fecha de socialización para habilitar la evaluación final"
-                                            >
-                                                <i class="bi bi-calendar-x me-1"></i>Fecha requerida
-                                            </span>
-                                        </template>
-
-                                        <!-- Si ya tiene resultado: botón ver y candado -->
-                                        <template v-if="estaEvaluada(soc)">
-                                            <button
-                                                class="btn btn-sm btn-outline-primary me-1"
+                                                class="btn btn-sm btn-outline-primary"
                                                 @click="abrirResultado(soc, true)"
                                                 title="Ver resultado registrado (Bloqueado)"
                                             >
-                                                <i class="bi bi-eye"></i>
+                                                <i class="bi bi-eye me-1"></i>Ver Resultado
                                             </button>
-                                            <span
-                                                class="badge bg-light text-muted border px-2 py-1"
-                                                title="Resultado registrado - No modificable"
-                                                style="vertical-align: middle;"
-                                            >
-                                                <i class="bi bi-lock-fill text-secondary"></i>
-                                            </span>
-                                        </template>
-                                        <!-- Si no tiene resultado: registrar resultado -->
-                                        <template v-else>
                                             <button
-                                                class="btn btn-sm btn-outline-success"
+                                                v-else
+                                                type="button"
+                                                class="btn btn-sm btn-success fw-semibold"
                                                 @click="abrirResultado(soc, false)"
-                                                title="Registrar resultado"
+                                                title="Registrar resultado del acto"
                                             >
-                                                <i
-                                                    class="bi bi-clipboard-check"
-                                                ></i>
+                                                <i class="bi bi-clipboard-check me-1"></i>Registrar Resultado
                                             </button>
-                                        </template>
+
+                                            <!-- Menú desplegable para acciones secundarias (sin recorte de tabla) -->
+                                            <TablaDropdownAcciones label="Acciones">
+                                                <template #default="{ cerrar }">
+                                                    <button type="button" class="dropdown-item" @click="abrirDetalleEquipo(soc); cerrar()">
+                                                        <i class="bi bi-folder2-open text-danger"></i> Detalles y Opciones
+                                                    </button>
+                                                    <Link
+                                                        v-if="soc.equipo?.equ_id"
+                                                        :href="`/profesor/equipos/${soc.equipo.equ_id}/expediente`"
+                                                        class="dropdown-item"
+                                                        @click="cerrar()"
+                                                    >
+                                                        <i class="bi bi-file-earmark-person text-primary"></i> Ver Expediente
+                                                    </Link>
+
+                                                    <template v-if="soc.tipo_socializacion?.tso_orden === 2">
+                                                        <hr class="dropdown-divider" />
+                                                        <a
+                                                            v-if="soc.soc_fecha && (soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id)"
+                                                            :href="'/evaluaciones/recorrido/' + (soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id)"
+                                                            class="dropdown-item"
+                                                            @click="cerrar()"
+                                                        >
+                                                            <i class="bi bi-award-fill text-danger"></i> Evaluación 4 Actores
+                                                        </a>
+
+                                                        <template v-if="soc.soc_fecha && tokenJuradoActivo(soc)">
+                                                            <a
+                                                                :href="'/evaluacion-jurado/' + tokenJuradoActivo(soc)"
+                                                                target="_blank"
+                                                                class="dropdown-item"
+                                                                @click="cerrar()"
+                                                            >
+                                                                <i class="bi bi-box-arrow-up-right text-dark"></i> Abrir Panel Jurado (12h)
+                                                            </a>
+                                                            <button
+                                                                type="button"
+                                                                class="dropdown-item"
+                                                                @click="copiarLinkJuradoSoc(tokenJuradoActivo(soc)); cerrar()"
+                                                            >
+                                                                <i class="bi bi-clipboard text-danger"></i> Copiar Link Jurado
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                class="dropdown-item"
+                                                                :disabled="generandoLinkId === soc.equipo?.equ_id"
+                                                                @click="generarLinkDirecto(soc.equipo.equ_id); cerrar()"
+                                                            >
+                                                                <i class="bi bi-arrow-repeat text-secondary"></i> Regenerar Link (12h)
+                                                            </button>
+                                                        </template>
+                                                        <button
+                                                            v-else-if="soc.soc_fecha && soc.equipo?.equ_id"
+                                                            type="button"
+                                                            class="dropdown-item"
+                                                            :disabled="generandoLinkId === soc.equipo.equ_id"
+                                                            @click="generarLinkDirecto(soc.equipo.equ_id); cerrar()"
+                                                        >
+                                                            <i class="bi bi-link-45deg text-primary"></i> Generar Link Jurado (12h)
+                                                        </button>
+
+                                                        <a
+                                                            v-if="soc.equipo?.equ_id"
+                                                            :href="'/evaluaciones/planilla-pdf/' + soc.equipo.equ_id"
+                                                            target="_blank"
+                                                            class="dropdown-item"
+                                                            @click="cerrar()"
+                                                        >
+                                                            <i class="bi bi-file-earmark-pdf text-primary"></i> Planilla en Blanco (PDF)
+                                                        </a>
+                                                    </template>
+                                                </template>
+                                            </TablaDropdownAcciones>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -1176,6 +1161,7 @@ import { Link } from "@inertiajs/vue3";
 import SelectBuscableEquipo from "@/Components/SelectBuscableEquipo.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import TablaDropdownAcciones from "@/Components/TablaDropdownAcciones.vue";
 import { alertaSistema } from "@/utils/dialogo";
 import {
     obtenerLiderEquipo,

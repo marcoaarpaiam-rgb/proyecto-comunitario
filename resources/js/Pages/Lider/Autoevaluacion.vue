@@ -18,10 +18,6 @@
             </div>
 
             <div class="content p-3 p-md-4">
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show">
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
                 <div v-if="Object.keys($page.props.errors || {}).length" class="alert alert-danger">
                     <div v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</div>
                 </div>

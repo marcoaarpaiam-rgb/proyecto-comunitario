@@ -54,27 +54,6 @@
             </div>
 
             <div class="content p-3 p-md-4">
-                <!-- Alertas Flash -->
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
-                    <div>
-                        <i class="bi bi-check-circle-fill me-2"></i> {{ $page.props.flash.success }}
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <a
-                            v-if="$page.props.flash?.pdf_relleno_url"
-                            :href="$page.props.flash.pdf_relleno_url"
-                            target="_blank"
-                            class="btn btn-sm btn-success fw-bold rounded-pill px-3"
-                        >
-                            <i class="bi bi-file-earmark-check me-1"></i>Descargar Planilla Rellena (PDF)
-                        </a>
-                        <button type="button" class="btn-close position-static" data-bs-dismiss="alert"></button>
-                    </div>
-                </div>
-                <div v-if="$page.props.flash?.error" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $page.props.flash.error }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
                 <div v-if="$page.props.errors && Object.keys($page.props.errors).length" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
                     <div v-for="(err, k) in $page.props.errors" :key="k"><i class="bi bi-shield-exclamation me-1"></i>{{ err }}</div>
                 </div>
@@ -922,7 +901,7 @@
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label small fw-bold">C.I. Jurado</label>
-                                        <input v-model="formActa.jurado_institucional_cedula" type="text" class="form-control form-control-sm" placeholder="V-..." />
+                                        <InputCedula v-model="formActa.jurado_institucional_cedula" size="sm" placeholder="12345678" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label small fw-bold">Rep. Comunidad</label>
@@ -930,7 +909,7 @@
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label small fw-bold">C.I. Comunidad</label>
-                                        <input v-model="formActa.vocero_comunidad_cedula" type="text" class="form-control form-control-sm" />
+                                        <InputCedula v-model="formActa.vocero_comunidad_cedula" size="sm" placeholder="12345678" />
                                     </div>
                                     <div class="col-md-5 d-flex align-items-end">
                                         <button
@@ -960,6 +939,7 @@ import { Link, usePage, useForm, router } from "@inertiajs/vue3";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
+import InputCedula from "@/Components/InputCedula.vue";
 import { confirmarAccion, alertaSistema } from "@/utils/dialogo";
 
 const props = defineProps({

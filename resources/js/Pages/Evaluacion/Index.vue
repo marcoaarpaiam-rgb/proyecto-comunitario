@@ -52,16 +52,6 @@
             </div>
 
             <div class="content p-3 p-md-4">
-                <!-- Alertas Flash -->
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show shadow-sm rounded-3" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i> {{ $page.props.flash.success }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-                <div v-if="$page.props.flash?.error" class="alert alert-danger alert-dismissible fade show shadow-sm rounded-3" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $page.props.flash.error }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-
                 <!-- Cabecera del Motor de Evaluación -->
                 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
                     <div>

@@ -426,7 +426,7 @@ class EvaluacionTrayectoController extends Controller
             'actor'                   => 'required|in:docente_proyecto,jurado,comunidad,estudiante',
             'codigo_instrumento'      => 'required|string|max:80',
             'nombre_evaluador'        => 'required|string|min:2|max:150',
-            'cedula_evaluador'        => 'nullable|string|max:50',
+            'cedula_evaluador'        => ['nullable', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
             'cargo_institucion'       => 'nullable|string|max:150',
             'es_transcripcion_fisica' => 'nullable|boolean',
             'respuestas_grupales'     => 'nullable|array',
@@ -469,9 +469,9 @@ class EvaluacionTrayectoController extends Controller
             'certificacion_optar'         => 'nullable|string|max:180',
             'continua_trayecto'           => 'nullable|boolean',
             'jurado_institucional_nombre' => 'nullable|string|max:150',
-            'jurado_institucional_cedula' => 'nullable|string|max:50',
+            'jurado_institucional_cedula' => ['nullable', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
             'vocero_comunidad_nombre'     => 'nullable|string|max:150',
-            'vocero_comunidad_cedula'     => 'nullable|string|max:50',
+            'vocero_comunidad_cedula'     => ['nullable', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
         ]);
 
         try {
@@ -1080,12 +1080,13 @@ class EvaluacionTrayectoController extends Controller
             return response()->json(['encontrado' => false, 'message' => 'Debes desbloquear el PIN de acceso antes de consultar cédulas.'], 403);
         }
 
-        $cedLimpia = preg_replace('/\D+/', '', trim($cedula));
+        $cedLimpia = \App\Models\Usuario::soloDigitosCedula($cedula);
         if (strlen($cedLimpia) < 6) {
             return response()->json(['encontrado' => false, 'evaluador' => null]);
         }
 
-        $usuario = \App\Models\Usuario::where('usu_cedula', $cedLimpia)->first();
+        $variantes = \App\Models\Usuario::variantesCedula($cedula);
+        $usuario = \App\Models\Usuario::whereIn('usu_cedula', $variantes)->first();
         if (!$usuario) {
             return response()->json(['encontrado' => false, 'evaluador' => null]);
         }
@@ -1112,7 +1113,7 @@ class EvaluacionTrayectoController extends Controller
         return response()->json([
             'encontrado' => true,
             'evaluador'  => [
-                'cedula'               => $usuario->usu_cedula,
+                'cedula'               => \App\Models\Usuario::formatearCedula($usuario->usu_cedula),
                 'nombre_completo'      => trim("{$usuario->usu_primer_nombre} {$usuario->usu_primer_apellido}"),
                 'institucion_sugerida' => $institucionSugerida,
                 'cargo'                => $cargoActual,
@@ -1289,7 +1290,7 @@ class EvaluacionTrayectoController extends Controller
                 'rol_evaluador'           => 'required|in:jurado,comunidad',
                 'codigo_instrumento'      => 'required|string|max:80',
                 'nombre_evaluador'        => 'required|string|min:3|max:150',
-                'cedula_evaluador'        => ['required', 'regex:/^[0-9]{6,15}$/'],
+                'cedula_evaluador'        => ['required', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
                 'institucion_evaluador'   => 'nullable|string|max:150',
                 'respuestas_grupales'     => 'nullable|array',
                 'respuestas_individuales' => 'nullable|array',
@@ -1297,11 +1298,12 @@ class EvaluacionTrayectoController extends Controller
                 'nivel_logro_cualitativo' => 'required|in:Logrado con Excelencia,Logrado,En Proceso,No Logrado',
             ], [
                 'cedula_evaluador.required' => 'Debe ingresar su cédula de identidad.',
-                'cedula_evaluador.regex'    => 'La cédula del evaluador debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
+                'cedula_evaluador.regex'    => 'La cédula del evaluador debe tener formato válido (ej. V-12345678 o E-82123456).',
             ]);
 
             $equipoRow = DB::table('equipo')->where('equ_id', $proyecto->pco_id_equ)->first();
             $trayectoNum = max(1, min(4, (int) ($equipoRow?->equ_id_tra ?: 1)));
+            $cedFormateada = \App\Models\Usuario::formatearCedula($request->cedula_evaluador);
 
             try {
                 $this->evaluacionService->guardarInstrumentoOficial([
@@ -1311,7 +1313,7 @@ class EvaluacionTrayectoController extends Controller
                     'actor'                   => $request->rol_evaluador,
                     'codigo_instrumento'      => $request->codigo_instrumento,
                     'nombre_evaluador'        => $request->nombre_evaluador,
-                    'cedula_evaluador'        => $request->cedula_evaluador,
+                    'cedula_evaluador'        => $cedFormateada,
                     'cargo_institucion'       => $request->institucion_evaluador,
                     'token_usado'             => $token,
                     'respuestas_grupales'     => $request->input('respuestas_grupales', []),
@@ -1330,7 +1332,7 @@ class EvaluacionTrayectoController extends Controller
         $request->validate([
             'rol_evaluador'           => 'required|in:jurado,comunidad',
             'nombre_evaluador'        => 'required|string|min:3|max:150',
-            'cedula_evaluador'        => ['required', 'regex:/^[0-9]{6,15}$/'],
+            'cedula_evaluador'        => ['required', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
             'institucion_evaluador'   => 'nullable|string|max:150',
             'calificaciones'          => 'required|array|min:1',
             'calificaciones.*'        => 'required|numeric|min:1|max:20',
@@ -1340,7 +1342,7 @@ class EvaluacionTrayectoController extends Controller
         ], [
             'nombre_evaluador.required'        => 'Debe ingresar su nombre completo como evaluador.',
             'cedula_evaluador.required'        => 'Debe ingresar su cédula de identidad.',
-            'cedula_evaluador.regex'           => 'La cédula del evaluador debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
+            'cedula_evaluador.regex'           => 'La cédula del evaluador debe tener formato válido (ej. V-12345678 o E-82123456).',
             'calificaciones.required'          => 'Debe asignar la calificación a cada estudiante del equipo.',
             'calificaciones.*.min'             => 'La calificación mínima permitida en la escala oficial es 1.00 punto.',
             'calificaciones.*.max'             => 'La calificación máxima permitida en la escala oficial es 20.00 puntos.',
@@ -1375,7 +1377,7 @@ class EvaluacionTrayectoController extends Controller
                 DB::table('evaluaciones_jurado_estudiante')->updateOrInsert(
                     [
                         'id_proyecto'      => $idProyecto,
-                        'cedula_evaluador' => trim($request->cedula_evaluador),
+                        'cedula_evaluador' => \App\Models\Usuario::formatearCedula($request->cedula_evaluador),
                         'id_estudiante'    => (int) $idEstudiante,
                     ],
                     [

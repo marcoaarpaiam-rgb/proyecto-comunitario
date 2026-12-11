@@ -63,12 +63,6 @@
             </div>
 
             <div class="content">
-                <div v-if="$page.props.flash?.error" class="alert alert-danger py-2 px-3 small mb-3">
-                    <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ $page.props.flash.error }}
-                </div>
-                <div v-if="$page.props.flash?.success" class="alert alert-success py-2 px-3 small mb-3">
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                </div>
                 <div v-if="Object.keys($page.props.errors || {}).length > 0" class="alert alert-danger py-2 px-3 small mb-3">
                     <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Ocurrió un error al procesar la solicitud:</div>
                     <ul class="mb-0 ps-3">

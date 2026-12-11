@@ -51,12 +51,6 @@
             </div>
 
             <div class="content">
-                <div v-if="$page.props.flash?.error" class="alert alert-danger py-2 px-3 small mb-3">
-                    <i class="bi bi-exclamation-octagon-fill me-2"></i>{{ $page.props.flash.error }}
-                </div>
-                <div v-if="$page.props.flash?.success" class="alert alert-success py-2 px-3 small mb-3">
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                </div>
                 <div v-if="Object.keys($page.props.errors || {}).length > 0" class="alert alert-danger py-2 px-3 small mb-3">
                     <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Corrige los siguientes errores:</div>
                     <ul class="mb-0 ps-3">
@@ -335,69 +329,69 @@
                                                 ?.com_nombre || "—"
                                         }}
                                     </td>
-                                    <td class="text-end pe-4">
+                                    <td class="text-end pe-4 text-nowrap">
                                         <template v-if="!verDisueltos">
-                                            <Link
-                                                :href="`${base}/equipos/${equ.equ_id}/expediente`"
-                                                class="btn btn-sm btn-outline-primary me-1"
-                                                title="Consultar expediente"
-                                                ><i
-                                                    class="bi bi-folder2-open"
-                                                ></i
-                                            ></Link>
-                                            <button
-                                                class="btn btn-sm btn-outline-primary me-1"
-                                                @click="
-                                                    abrirHistorialAcademico(equ)
-                                                "
-                                                title="Consultar historial académico"
-                                            >
-                                                <i
-                                                    class="bi bi-mortarboard-fill"
-                                                ></i>
-                                            </button>
-                                            <!-- Botón Socialización Final y Evaluación (solo Docente de Proyecto) -->
-                                            <button
-                                                v-if="esProfesor && (equ.proyecto_comunidad || equ.proyectoComunidad || !esEquipoImpar(equ))"
-                                                class="btn btn-sm btn-outline-warning me-1"
-                                                @click="abrirModalSocializacion(equ)"
-                                                title="Socialización Final y Evaluación (PIN y 4 Actores)"
-                                            >
-                                                <i class="bi bi-award-fill"></i>
-                                            </button>
-                                            <!-- Botón Promoción Semestral a Par (Coordinador) -->
-                                            <button
-                                                v-if="!esProfesor && esEquipoImpar(equ)"
-                                                class="btn btn-sm btn-outline-primary me-1"
-                                                @click="promoverEquipoDirecto(equ)"
-                                                title="Promover a Semestre Par (Transición Semestral)"
-                                            >
-                                                <i class="bi bi-rocket-takeoff-fill"></i>
-                                            </button>
-                                            <a
-                                                v-if="equ.resultado_proyecto"
-                                                :href="`${base}/equipos/${equ.equ_id}/paquete-cierre`"
-                                                class="btn btn-sm btn-outline-primary me-1"
-                                                title="Paquete de cierre (ZIP)"
-                                            >
-                                                <i class="bi bi-file-zip"></i>
-                                            </a>
-                                            <button
-                                                v-if="esProfesor"
-                                                class="btn btn-sm btn-outline-warning me-1"
-                                                @click="abrirModalEditar(equ)"
-                                                title="Editar título"
-                                            >
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-                                            <button
-                                                v-if="esProfesor"
-                                                class="btn btn-sm btn-outline-danger"
-                                                @click="abrirDisolver(equ)"
-                                                title="Desactivar / Disolver"
-                                            >
-                                                <i class="bi bi-x-circle"></i>
-                                            </button>
+                                            <div class="d-inline-flex align-items-center gap-1">
+                                                <Link
+                                                    :href="`${base}/equipos/${equ.equ_id}/expediente`"
+                                                    class="btn btn-sm btn-outline-primary fw-semibold"
+                                                    title="Consultar expediente"
+                                                >
+                                                    <i class="bi bi-folder2-open me-1"></i>Expediente
+                                                </Link>
+                                                <TablaDropdownAcciones label="Acciones">
+                                                    <template #default="{ cerrar }">
+                                                        <button
+                                                            type="button"
+                                                            class="dropdown-item"
+                                                            @click="abrirHistorialAcademico(equ); cerrar()"
+                                                        >
+                                                            <i class="bi bi-mortarboard-fill text-primary"></i> Historial Académico
+                                                        </button>
+                                                        <button
+                                                            v-if="esProfesor && (equ.proyecto_comunidad || equ.proyectoComunidad || !esEquipoImpar(equ))"
+                                                            type="button"
+                                                            class="dropdown-item"
+                                                            @click="abrirModalSocializacion(equ); cerrar()"
+                                                        >
+                                                            <i class="bi bi-award-fill text-warning"></i> Socialización Final y PIN
+                                                        </button>
+                                                        <button
+                                                            v-if="!esProfesor && esEquipoImpar(equ)"
+                                                            type="button"
+                                                            class="dropdown-item"
+                                                            @click="promoverEquipoDirecto(equ); cerrar()"
+                                                        >
+                                                            <i class="bi bi-rocket-takeoff-fill text-primary"></i> Promover a Semestre Par
+                                                        </button>
+                                                        <a
+                                                            v-if="equ.resultado_proyecto"
+                                                            :href="`${base}/equipos/${equ.equ_id}/paquete-cierre`"
+                                                            class="dropdown-item"
+                                                            @click="cerrar()"
+                                                        >
+                                                            <i class="bi bi-file-zip text-success"></i> Paquete de Cierre (ZIP)
+                                                        </a>
+                                                        <template v-if="esProfesor">
+                                                            <hr class="dropdown-divider" />
+                                                            <button
+                                                                type="button"
+                                                                class="dropdown-item"
+                                                                @click="abrirModalEditar(equ); cerrar()"
+                                                            >
+                                                                <i class="bi bi-pencil text-warning"></i> Editar Título
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                class="dropdown-item text-danger"
+                                                                @click="abrirDisolver(equ); cerrar()"
+                                                            >
+                                                                <i class="bi bi-x-circle text-danger"></i> Desactivar / Disolver
+                                                            </button>
+                                                        </template>
+                                                    </template>
+                                                </TablaDropdownAcciones>
+                                            </div>
                                         </template>
                                         <template v-else>
                                             <button
@@ -3891,6 +3885,7 @@ import SelectBuscableComunidad from "@/Components/SelectBuscableComunidad.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
 import SidebarCoordinador from "@/Components/SidebarCoordinador.vue";
 import SidebarProfesor from "@/Components/SidebarProfesor.vue";
+import TablaDropdownAcciones from "@/Components/TablaDropdownAcciones.vue";
 import { confirmarAccion, alertaSistema } from "@/utils/dialogo";
 
 const props = defineProps({

@@ -7,13 +7,23 @@
     >
         <div
             class="siscon-feedback-card shadow-lg border-0"
-            :class="tipo === 'success' ? 'siscon-feedback-success' : 'siscon-feedback-error'"
+            :class="{
+                'siscon-feedback-success': tipo === 'success',
+                'siscon-feedback-warning': tipo === 'warning',
+                'siscon-feedback-error': tipo === 'error',
+            }"
         >
             <div class="d-flex align-items-start gap-3">
                 <div class="siscon-feedback-icon">
                     <i
                         class="bi fs-4"
-                        :class="tipo === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-triangle-fill text-danger'"
+                        :class="
+                            tipo === 'success'
+                                ? 'bi-check-circle-fill text-success'
+                                : tipo === 'warning'
+                                  ? 'bi-exclamation-triangle-fill text-warning'
+                                  : 'bi-exclamation-octagon-fill text-danger'
+                        "
                     ></i>
                 </div>
                 <div class="flex-grow-1">
@@ -31,6 +41,14 @@
                     <p v-if="mensaje" class="mb-1 siscon-feedback-msg">
                         {{ mensaje }}
                     </p>
+                    <a
+                        v-if="actionUrl"
+                        :href="actionUrl"
+                        target="_blank"
+                        class="btn btn-sm btn-success fw-bold rounded-pill px-3 mt-1 mb-1"
+                    >
+                        <i class="bi bi-file-earmark-check me-1"></i>{{ actionLabel }}
+                    </a>
                     <ul v-if="detalles.length > 0" class="mb-0 ps-3 siscon-feedback-list">
                         <li v-for="(det, idx) in detalles" :key="idx">
                             {{ det }}
@@ -48,10 +66,12 @@ import { ref, onMounted, onUnmounted } from "vue";
 import { router } from "@inertiajs/vue3";
 
 const visible = ref(false);
-const tipo = ref("success"); // 'success' | 'error'
+const tipo = ref("success"); // 'success' | 'warning' | 'error'
 const titulo = ref("");
 const mensaje = ref("");
 const detalles = ref([]);
+const actionUrl = ref("");
+const actionLabel = ref("");
 let timer = null;
 let lastSuccessMsg = "";
 let lastSuccessTime = 0;
@@ -64,12 +84,14 @@ const cerrar = () => {
     }
 };
 
-const mostrar = ({ type = "success", title = "", message = "", details = [], autoClose = true }) => {
+const mostrar = ({ type = "success", title = "", message = "", details = [], actionUrl: aUrl = "", actionLabel: aLbl = "", autoClose = true }) => {
     if (timer) clearTimeout(timer);
     tipo.value = type;
-    titulo.value = title || (type === "success" ? "Operación Exitosa" : "Atención — Error de Validación");
+    titulo.value = title || (type === "success" ? "Operación Exitosa" : type === "warning" ? "Aviso Preventivo" : "Atención — Error de Validación");
     mensaje.value = message;
     detalles.value = details;
+    actionUrl.value = aUrl || "";
+    actionLabel.value = aLbl || "Descargar PDF";
     visible.value = true;
 
     if (autoClose) {
@@ -94,6 +116,20 @@ onMounted(() => {
     removeSuccessListener = router.on("success", (event) => {
         const flash = event?.detail?.page?.props?.flash || {};
         const now = Date.now();
+        if (flash.error) {
+            mostrar({
+                type: "error",
+                title: "No se pudo completar la acción",
+                message: flash.error,
+                details: [],
+                autoClose: true,
+            });
+            return;
+        }
+        if (window.__sisconSkipNextSuccessToast) {
+            window.__sisconSkipNextSuccessToast = false;
+            return;
+        }
         if (flash.success) {
             if (flash.success !== lastSuccessMsg || now - lastSuccessTime > 800) {
                 lastSuccessMsg = flash.success;
@@ -103,14 +139,16 @@ onMounted(() => {
                     title: "Acción completada correctamente",
                     message: flash.success,
                     details: [],
+                    actionUrl: flash.pdf_relleno_url || "",
+                    actionLabel: "Descargar Planilla Rellena (PDF)",
                     autoClose: true,
                 });
             }
-        } else if (flash.error) {
+        } else if (flash.warning) {
             mostrar({
-                type: "error",
-                title: "No se pudo completar la acción",
-                message: flash.error,
+                type: "warning",
+                title: "Atención — Aviso Preventivo",
+                message: flash.warning,
                 details: [],
                 autoClose: true,
             });
@@ -190,6 +228,10 @@ onUnmounted(() => {
 
 .siscon-feedback-success {
     border-left: 5px solid #198754 !important;
+}
+
+.siscon-feedback-warning {
+    border-left: 5px solid #f59e0b !important;
 }
 
 .siscon-feedback-error {

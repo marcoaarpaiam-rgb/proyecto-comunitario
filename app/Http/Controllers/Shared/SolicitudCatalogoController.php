@@ -21,12 +21,12 @@ class SolicitudCatalogoController extends Controller
      */
     public function buscarPorCedula(string $cedula)
     {
-        $ced = trim($cedula);
-        if ($ced === '') {
+        $variantes = Usuario::variantesCedula($cedula);
+        if (empty($variantes)) {
             return response()->json(['encontrado' => false, 'usuario' => null]);
         }
 
-        $usuario = Usuario::where('usu_cedula', $ced)->first();
+        $usuario = Usuario::whereIn('usu_cedula', $variantes)->first();
         if (!$usuario) {
             return response()->json(['encontrado' => false, 'usuario' => null]);
         }
@@ -45,7 +45,7 @@ class SolicitudCatalogoController extends Controller
             'encontrado' => true,
             'usuario'    => [
                 'usu_id'                    => $usuario->usu_id,
-                'usu_cedula'                => $usuario->usu_cedula,
+                'usu_cedula'                => Usuario::formatearCedula($usuario->usu_cedula),
                 'usu_rif'                   => $usuario->usu_rif,
                 'usu_primer_nombre'         => $usuario->usu_primer_nombre,
                 'usu_primer_apellido'       => $usuario->usu_primer_apellido,

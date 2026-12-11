@@ -139,7 +139,7 @@
                                         type="text"
                                         class="form-control"
                                         :class="{ 'is-invalid': errors.usu_username }"
-                                        placeholder="Ej. 12345678"
+                                        placeholder="Ej. V-27000201, 27000201 o usuario"
                                         autofocus
                                         required
                                         @input="limpiarErrores"

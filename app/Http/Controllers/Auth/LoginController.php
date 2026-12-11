@@ -26,10 +26,11 @@ class LoginController extends Controller
         ]);
 
         $loginInput = trim($request->usu_username);
+        $variantesCed = Usuario::variantesCedula($loginInput);
 
-        // Buscar por usu_username o usu_cedula
+        // Buscar por usu_username o variantes equivalentes de usu_cedula (con o sin prefijo V-/E-)
         $usuario = Usuario::where('usu_username', $loginInput)
-            ->orWhere('usu_cedula', $loginInput)
+            ->when(!empty($variantesCed), fn($q) => $q->orWhereIn('usu_cedula', $variantesCed))
             ->first();
 
         if (!$usuario || !\Illuminate\Support\Facades\Hash::check($request->usu_password, $usuario->usu_password)) {

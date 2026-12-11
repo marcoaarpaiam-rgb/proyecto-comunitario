@@ -61,17 +61,12 @@
                     </p>
                 </div>
 
-                <!-- Alertas de errores y mensajes flash -->
-                <div v-if="$page.props.flash?.error || Object.keys($page.props.errors || {}).length" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+                <!-- Alertas de errores de validación -->
+                <div v-if="Object.keys($page.props.errors || {}).length" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <span v-if="$page.props.flash?.error">{{ $page.props.flash.error }}</span>
-                    <ul v-else class="mb-0 ps-3">
+                    <ul class="mb-0 ps-3">
                         <li v-for="(err, k) in $page.props.errors" :key="k">{{ err }}</li>
                     </ul>
-                </div>
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i>
-                    {{ $page.props.flash.success }}
                 </div>
 
                 <div v-if="!equipo" class="sc">
@@ -613,22 +608,18 @@
                             <div v-if="mostrarFormTutor">
                                 <div class="mb-2">
                                     <label class="form-label small fw-bold">Cédula del Tutor *</label>
-                                    <div class="input-group input-group-sm">
-                                        <input
-                                            v-model="formTutor.tut_cedula"
-                                            type="text"
-                                            inputmode="numeric"
-                                            pattern="[0-9]*"
-                                            maxlength="15"
-                                            class="form-control"
-                                            placeholder="Solo números (Ej: 12345678)"
-                                            @input="formTutor.tut_cedula = String($event.target.value || '').replace(/\D/g, '').slice(0, 15)"
-                                            @blur="buscarTutorPorCedula"
-                                        />
-                                        <button type="button" class="btn btn-outline-secondary" @click="buscarTutorPorCedula">
-                                            <i class="bi bi-search me-1"></i>Buscar
-                                        </button>
-                                    </div>
+                                    <InputCedula
+                                        v-model="formTutor.tut_cedula"
+                                        size="sm"
+                                        placeholder="Solo números (Ej: 12345678)"
+                                        @blur="buscarTutorPorCedula"
+                                    >
+                                        <template #append>
+                                            <button type="button" class="btn btn-outline-secondary" @click="buscarTutorPorCedula">
+                                                <i class="bi bi-search me-1"></i>Buscar
+                                            </button>
+                                        </template>
+                                    </InputCedula>
                                 </div>
 
                                 <div v-if="tutorBuscadoEstado === 'interno'" class="alert alert-success py-2 px-3 small mb-3">
@@ -721,6 +712,7 @@ import SemaforoEquipo from "@/Components/SemaforoEquipo.vue";
 import SidebarLider from "@/Components/SidebarLider.vue";
 import BannerComunidadPendiente from "@/Components/BannerComunidadPendiente.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import InputCedula from "@/Components/InputCedula.vue";
 
 const props = defineProps({
     equipo: Object,

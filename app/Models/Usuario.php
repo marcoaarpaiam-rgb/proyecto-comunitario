@@ -132,4 +132,53 @@ class Usuario extends Authenticatable
     public function esCoordinador(): bool { return $this->hasRol('coordinador'); }
     public function esProfesor(): bool { return $this->hasRol('profesor_proyecto'); }
     public function esLider(): bool { return $this->hasRol('lider'); }
+
+    /**
+     * Extrae únicamente los dígitos numéricos de una cédula (ej. 'V-27000201' -> '27000201').
+     */
+    public static function soloDigitosCedula(?string $raw): string
+    {
+        return preg_replace('/\D+/', '', trim((string) $raw));
+    }
+
+    /**
+     * Genera variantes equivalentes de búsqueda para compatibilidad con registros con o sin prefijo V-/E-.
+     * @return array<int, string>
+     */
+    public static function variantesCedula(?string $raw): array
+    {
+        $trim = trim((string) $raw);
+        if ($trim === '') {
+            return [];
+        }
+        $digitos = self::soloDigitosCedula($trim);
+        $variantes = [$trim, mb_strtoupper($trim, 'UTF-8')];
+        if ($digitos !== '') {
+            $variantes[] = $digitos;
+            $variantes[] = "V-{$digitos}";
+            $variantes[] = "E-{$digitos}";
+            $variantes[] = "V{$digitos}";
+            $variantes[] = "E{$digitos}";
+        }
+        return array_values(array_unique(array_filter($variantes, fn($v) => $v !== '')));
+    }
+
+    /**
+     * Devuelve la cédula normalizada con prefijo institucional V- o E- si tiene dígitos.
+     */
+    public static function formatearCedula(?string $raw): string
+    {
+        $trim = mb_strtoupper(trim((string) $raw), 'UTF-8');
+        if ($trim === '') {
+            return '';
+        }
+        $digitos = self::soloDigitosCedula($trim);
+        if ($digitos === '') {
+            return $trim;
+        }
+        if (str_starts_with($trim, 'E')) {
+            return "E-{$digitos}";
+        }
+        return "V-{$digitos}";
+    }
 }

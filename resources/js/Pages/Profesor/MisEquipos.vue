@@ -46,14 +46,6 @@
             </div>
 
             <div class="content">
-                <!-- Flash Messages -->
-                <div
-                    v-if="$page.props.flash?.success"
-                    class="alert alert-success alert-dismissible fade show border-0 shadow-sm mb-3"
-                >
-                    <i class="bi bi-check-circle-fill me-2"></i>{{ $page.props.flash.success }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
                 <div
                     v-if="Object.keys($page.props.errors || {}).length > 0"
                     class="alert alert-danger alert-dismissible fade show border-0 shadow-sm mb-3"
@@ -238,34 +230,47 @@
                                     <i class="bi bi-clipboard2-check me-1"></i>Revisar Postulación
                                 </button>
                                 <Link
+                                    v-else
                                     :href="`/profesor/equipos/${eq.equ_id}/expediente`"
                                     class="btn btn-outline-primary btn-sm text-nowrap"
                                     title="Consultar expediente completo"
                                 >
-                                    <i class="bi bi-eye me-1"></i>Consultar
+                                    <i class="bi bi-eye me-1"></i>Expediente
                                 </Link>
-                                <Link
-                                    v-if="eq.proyecto_comunidad?.pco_comunidad_aprobada && eq.proyecto_comunidad?.pco_id"
-                                    :href="`/evaluaciones/recorrido/${eq.proyecto_comunidad.pco_id}`"
-                                    class="btn btn-outline-primary btn-sm"
-                                    title="Ver recorrido evaluativo"
-                                >
-                                    <i class="bi bi-award me-1"></i>Evaluar
-                                </Link>
-                                <button
-                                    class="btn btn-outline-warning btn-sm"
-                                    title="Editar título del proyecto"
-                                    @click="abrirEditarEquipo(eq)"
-                                >
-                                    <i class="bi bi-pencil me-1"></i>Editar
-                                </button>
-                                <button
-                                    class="btn btn-outline-danger btn-sm"
-                                    title="Disolver equipo"
-                                    @click="abrirDisolver(eq)"
-                                >
-                                    <i class="bi bi-x-circle me-1"></i>Desactivar
-                                </button>
+                                <TablaDropdownAcciones label="Acciones">
+                                    <template #default="{ cerrar }">
+                                        <Link
+                                            :href="`/profesor/equipos/${eq.equ_id}/expediente`"
+                                            class="dropdown-item"
+                                            @click="cerrar()"
+                                        >
+                                            <i class="bi bi-folder2-open text-primary"></i> Consultar Expediente
+                                        </Link>
+                                        <Link
+                                            v-if="eq.proyecto_comunidad?.pco_comunidad_aprobada && eq.proyecto_comunidad?.pco_id"
+                                            :href="`/evaluaciones/recorrido/${eq.proyecto_comunidad.pco_id}`"
+                                            class="dropdown-item"
+                                            @click="cerrar()"
+                                        >
+                                            <i class="bi bi-award text-danger"></i> Evaluar (4 Actores)
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            class="dropdown-item"
+                                            @click="abrirEditarEquipo(eq); cerrar()"
+                                        >
+                                            <i class="bi bi-pencil text-warning"></i> Editar Título
+                                        </button>
+                                        <hr class="dropdown-divider" />
+                                        <button
+                                            type="button"
+                                            class="dropdown-item text-danger"
+                                            @click="abrirDisolver(eq); cerrar()"
+                                        >
+                                            <i class="bi bi-x-circle text-danger"></i> Desactivar / Disolver
+                                        </button>
+                                    </template>
+                                </TablaDropdownAcciones>
                             </div>
                         </div>
 
@@ -748,6 +753,7 @@ import SemaforoEquipo from "@/Components/SemaforoEquipo.vue";
 import NuevoEquipo from "@/Components/NuevoEquipo.vue";
 import ModalTrasladoEstudiante from "@/Components/ModalTrasladoEstudiante.vue";
 import SelectBuscable from "@/Components/SelectBuscable.vue";
+import TablaDropdownAcciones from "@/Components/TablaDropdownAcciones.vue";
 
 const props = defineProps({
     seccion: { type: Object, default: null },

@@ -444,7 +444,11 @@ class EquipoController extends Controller
             return back()->withErrors(['equ_numero_grupo' => "Ya existe un equipo activo con el código {$codigo}."]);
         }
 
-        $cedulasIntegrantes = $integrantes->pluck('usu_cedula')->filter()->values();
+        $cedulasIntegrantes = $integrantes->pluck('usu_cedula')
+            ->filter()
+            ->flatMap(fn($c) => Usuario::variantesCedula($c))
+            ->unique()
+            ->values();
         $ocupado = EquipoIntegrante::where('ein_status', true)
             ->whereHas('equipo', fn($q) => $q->where('equ_status', true))
             ->where(function ($q) use ($integrantes, $cedulasIntegrantes) {

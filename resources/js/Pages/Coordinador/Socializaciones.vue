@@ -236,32 +236,55 @@
                                             >Pendiente</span
                                         >
                                     </td>
-                                    <td class="text-end pe-4">
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-dark fw-bold me-1"
-                                            @click="abrirDetalleEquipo(soc)"
-                                            title="Opciones completas del equipo, expediente y descargas"
-                                        >
-                                            <i class="bi bi-folder2-open me-1"></i>Opciones
-                                        </button>
-                                        <a
-                                            v-if="soc.equipo?.equ_id"
-                                            :href="'/coordinador/equipos/' + soc.equipo.equ_id + '/expediente'"
-                                            class="btn btn-sm btn-outline-primary me-1"
-                                            title="Ver Expediente del Equipo"
-                                        >
-                                            <i class="bi bi-file-earmark-person"></i>
-                                        </a>
-                                        <a
-                                            v-if="soc.tipo_socializacion?.tso_orden === 2 && soc.equipo?.equ_id"
-                                            :href="'/evaluaciones/planilla-pdf/' + soc.equipo.equ_id"
-                                            target="_blank"
-                                            class="btn btn-sm btn-outline-primary"
-                                            title="Exportar Planilla de Evaluación (PDF)"
-                                        >
-                                            <i class="bi bi-file-earmark-pdf"></i>
-                                        </a>
+                                    <td class="text-end pe-4 text-nowrap">
+                                        <div class="d-inline-flex align-items-center gap-1">
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm btn-outline-dark fw-semibold"
+                                                @click="abrirDetalleEquipo(soc)"
+                                                title="Ver detalle del acto y resumen"
+                                            >
+                                                <i class="bi bi-eye me-1"></i>Ver Detalle
+                                            </button>
+                                            <TablaDropdownAcciones label="Acciones">
+                                                <template #default="{ cerrar }">
+                                                    <a
+                                                        v-if="soc.equipo?.equ_id"
+                                                        :href="'/coordinador/equipos/' + soc.equipo.equ_id + '/expediente'"
+                                                        class="dropdown-item"
+                                                        @click="cerrar()"
+                                                    >
+                                                        <i class="bi bi-file-earmark-person text-primary"></i> Ver Expediente del Equipo
+                                                    </a>
+                                                    <a
+                                                        v-if="soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id"
+                                                        :href="'/evaluaciones/recorrido/' + (soc.equipo?.proyecto_comunidad?.pco_id || soc.equipo?.proyectoComunidad?.pco_id)"
+                                                        class="dropdown-item"
+                                                        @click="cerrar()"
+                                                    >
+                                                        <i class="bi bi-award-fill text-danger"></i> Ver Evaluación 4 Actores
+                                                    </a>
+                                                    <a
+                                                        v-if="soc.tipo_socializacion?.tso_orden === 2 && soc.equipo?.equ_id"
+                                                        :href="'/evaluaciones/planilla-pdf/' + soc.equipo.equ_id"
+                                                        target="_blank"
+                                                        class="dropdown-item"
+                                                        @click="cerrar()"
+                                                    >
+                                                        <i class="bi bi-file-earmark-pdf text-primary"></i> Planilla de Evaluación (PDF)
+                                                    </a>
+                                                    <a
+                                                        v-if="tieneActaFinal(soc)"
+                                                        :href="'/evaluaciones/pdf/' + (soc.equipo?.proyectoComunidad?.pco_id || soc.equipo?.proyecto_comunidad?.pco_id)"
+                                                        target="_blank"
+                                                        class="dropdown-item"
+                                                        @click="cerrar()"
+                                                    >
+                                                        <i class="bi bi-patch-check-fill text-success"></i> Descargar Acta Final (PDF)
+                                                    </a>
+                                                </template>
+                                            </TablaDropdownAcciones>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -526,6 +549,7 @@ import { ref, computed } from "vue";
 import { router, usePage } from "@inertiajs/vue3";
 import { Link } from "@inertiajs/vue3";
 import { Modal } from "bootstrap";
+import TablaDropdownAcciones from "@/Components/TablaDropdownAcciones.vue";
 import { alertaSistema } from "@/utils/dialogo";
 const menuMaestras = ref(false);
 const menuAcademico = ref(false);

@@ -52,16 +52,6 @@
             </div>
 
             <div class="content p-3 p-md-4">
-                <!-- Alertas -->
-                <div v-if="$page.props.flash?.success" class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i> {{ $page.props.flash.success }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-                <div v-if="$page.props.flash?.error" class="alert alert-danger alert-dismissible fade show" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i> {{ $page.props.flash.error }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-
                 <!-- GUÍA RÁPIDA: DIFERENCIA ENTRE ESQUEMA DEL SEMESTRE Y RÚBRICAS -->
                 <div class="alert alert-light border shadow-sm rounded-3 mb-3 py-2 px-3">
                     <div class="row g-2 align-items-center small">

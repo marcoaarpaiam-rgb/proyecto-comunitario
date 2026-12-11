@@ -512,8 +512,8 @@ class LiderController extends Controller
 
         $request->validate([
             'pco_id_com'                     => 'required|exists:comunidad,com_id',
-            'rco_cedula'                     => 'required|regex:/^\d{6,15}$/',
-            'rco_rif'                        => 'required|regex:/^[VEJGPvejgp]-?\d{6,10}(?:-?\d)?$/',
+            'rco_cedula'                     => ['required', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
+            'rco_rif'                        => ['required', 'regex:/^(J|G|V|E|P)-?[0-9]{8,9}(-[0-9])?$/i'],
             'rco_nombre'                     => 'required|string|max:60',
             'rco_apellido'                   => 'nullable|string|max:60',
             'rco_telefono'                   => 'required|regex:/^\d{7,15}$/',
@@ -522,7 +522,7 @@ class LiderController extends Controller
             'pco_resumen'                    => 'required|string|min:10|max:255',
             'pco_proceso_investigacion'      => 'required|string|max:150',
             'pco_tipo_investigacion'         => 'required|string|max:150',
-            'pco_enfoque_investigacion'      => 'required|in:Cuantitativo,Cualitativo,Mixto,Sociocrítico',
+            'pco_enfoque_investigacion'      => 'nullable|string|max:50',
             'pco_metodologia_investigacion'  => 'required|string|max:150',
             'pco_area_comunidad'             => 'nullable|string|max:150',
             'pco_id_tpr'                     => 'required|exists:tipo_proyecto,tpr_id',
@@ -531,9 +531,9 @@ class LiderController extends Controller
         ], [
             'pco_id_com.required'                       => 'Debes seleccionar una comunidad del catálogo oficial.',
             'rco_cedula.required'                       => 'La cédula del responsable comunitario es obligatoria.',
-            'rco_cedula.regex'                          => 'La cédula del responsable debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
+            'rco_cedula.regex'                          => 'La cédula del responsable debe tener formato válido (ej. V-12345678 o E-82123456).',
             'rco_rif.required'                          => 'El RIF del responsable comunitario es obligatorio.',
-            'rco_rif.regex'                             => 'El RIF debe tener un formato fiscal válido (ej. V-12345678-9 o J-12345678-0).',
+            'rco_rif.regex'                             => 'El RIF debe tener formato válido (ej. J-12345678-9 o V-123456789).',
             'rco_nombre.required'                       => 'El nombre del responsable comunitario es obligatorio.',
             'rco_telefono.required'                     => 'El teléfono del responsable comunitario es obligatorio.',
             'rco_telefono.regex'                        => 'El teléfono debe contener únicamente dígitos numéricos (7 a 15 dígitos).',
@@ -544,8 +544,6 @@ class LiderController extends Controller
             'pco_resumen.min'                           => 'El resumen debe tener al menos 10 caracteres.',
             'pco_proceso_investigacion.required'        => 'El proceso de investigación es obligatorio.',
             'pco_tipo_investigacion.required'           => 'El tipo de investigación es obligatorio.',
-            'pco_enfoque_investigacion.required'        => 'El enfoque de investigación es obligatorio.',
-            'pco_enfoque_investigacion.in'              => 'El enfoque debe ser Cuantitativo, Cualitativo, Mixto o Sociocrítico.',
             'pco_metodologia_investigacion.required'    => 'La metodología empleada es obligatoria.',
             'pco_id_tpr.required'                       => 'El tipo de proyecto / línea es obligatorio.',
             'pco_id_mpr.required'                       => 'La modalidad del proyecto es obligatoria.',
@@ -587,15 +585,18 @@ class LiderController extends Controller
         \DB::transaction(function () use ($request, $equipo, $lider, $pcoIdPrevioValidado, $cargoCatalogo) {
             $comunidadId = (int) $request->pco_id_com;
 
-            // Registrar / actualizar vocero o responsable comunitario (cédula primero, sin duplicar)
+            // Registrar / actualizar vocero o responsable comunitario (cédula con compatibilidad V-/E-, sin duplicar)
             $partesNombre = preg_split('/\s+/', trim($request->rco_nombre));
             $primerNombre = $partesNombre[0] ?? trim($request->rco_nombre);
             $primerApellido = trim($request->rco_apellido ?: ($partesNombre[1] ?? 'Comunitario'));
 
-            $persona = \App\Models\Usuario::firstOrCreate(
-                ['usu_cedula' => trim($request->rco_cedula)],
-                [
-                    'usu_rif'             => trim($request->rco_rif),
+            $cedFormateada = \App\Models\Usuario::formatearCedula($request->rco_cedula);
+            $rifFormateado = mb_strtoupper(trim($request->rco_rif), 'UTF-8');
+            $persona = \App\Models\Usuario::whereIn('usu_cedula', \App\Models\Usuario::variantesCedula($request->rco_cedula))->first();
+            if (!$persona) {
+                $persona = \App\Models\Usuario::create([
+                    'usu_cedula'          => $cedFormateada,
+                    'usu_rif'             => $rifFormateado,
                     'usu_primer_nombre'   => $primerNombre,
                     'usu_primer_apellido' => $primerApellido,
                     'usu_telefono'        => trim($request->rco_telefono),
@@ -603,11 +604,11 @@ class LiderController extends Controller
                     'usu_tiene_acceso'    => false,
                     'usu_status'          => true,
                     'usu_id_usu_created'  => $lider->usu_id,
-                ]
-            );
+                ]);
+            }
 
             $persona->update([
-                'usu_rif'      => trim($request->rco_rif),
+                'usu_rif'      => $rifFormateado,
                 'usu_telefono' => trim($request->rco_telefono),
                 'usu_email'    => trim($request->rco_email),
             ]);
@@ -636,7 +637,15 @@ class LiderController extends Controller
                 'pca_id_usu_created' => $lider->usu_id,
             ]);
 
-            // Determinar automáticamente la Línea de Investigación según el Trayecto
+            // Determinar automáticamente la Línea y el Enfoque según Trayecto y paridad de Sección
+            $equipo->loadMissing('seccion');
+            $semestreNum = (int) ($equipo->seccion?->sec_semestre ?? 0);
+            if ($semestreNum <= 0 && !empty($equipo->seccion?->sec_codigo)) {
+                $digitoSem = (int) substr(preg_replace('/\D/', '', (string) $equipo->seccion->sec_codigo), 0, 1);
+                $semestreNum = $digitoSem > 0 ? $digitoSem : 1;
+            }
+            $enfoqueAutomatico = ($semestreNum > 0 && $semestreNum % 2 === 0) ? 'Cuantitativo' : 'Cualitativo';
+
             $trayectoNum = (int) ($equipo->equ_id_tra ?: ($equipo->trayecto?->tra_numero ?: 1));
             $tprIdAuto = \App\Models\TipoProyecto::obtenerIdPorTrayecto($trayectoNum);
             $lineaNombreAuto = \App\Models\TipoProyecto::obtenerNombrePorTrayecto($trayectoNum);
@@ -652,7 +661,7 @@ class LiderController extends Controller
                 'pco_resumen'                    => trim($request->pco_resumen),
                 'pco_proceso_investigacion'      => trim($request->pco_proceso_investigacion),
                 'pco_tipo_investigacion'         => trim($request->pco_tipo_investigacion),
-                'pco_enfoque_investigacion'      => $request->pco_enfoque_investigacion,
+                'pco_enfoque_investigacion'      => $enfoqueAutomatico,
                 'pco_metodologia_investigacion'  => trim($request->pco_metodologia_investigacion),
                 'pco_area_comunidad'             => trim((string) ($request->pco_area_comunidad ?? '')),
                 'pco_fecha_limite'       => $equipo->proyectoComunidad?->pco_fecha_limite ?: now()->addMonths(6)->toDateString(),
@@ -757,8 +766,8 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'rco_cedula'       => 'required|regex:/^\d{6,15}$/',
-            'rco_rif'          => 'required|regex:/^[VEJGPvejgp]-?\d{6,10}(?:-?\d)?$/',
+            'rco_cedula'       => ['required', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
+            'rco_rif'          => ['required', 'regex:/^(J|G|V|E|P)-?[0-9]{8,9}(-[0-9])?$/i'],
             'rco_nombre'       => 'required|string|max:50',
             'rco_apellido'     => 'required|string|max:50',
             'rco_cargo'        => 'required|string|max:120',
@@ -766,9 +775,9 @@ class LiderController extends Controller
             'rco_email'        => 'required|email|max:150',
         ], [
             'rco_cedula.required'   => 'La cédula del responsable es obligatoria.',
-            'rco_cedula.regex'      => 'La cédula del responsable debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
+            'rco_cedula.regex'      => 'La cédula del responsable debe tener formato válido (ej. V-12345678 o E-82123456).',
             'rco_rif.required'      => 'El RIF del responsable es obligatorio.',
-            'rco_rif.regex'         => 'El RIF debe tener un formato fiscal válido (ej. V-12345678-9 o J-12345678-0).',
+            'rco_rif.regex'         => 'El RIF debe tener formato válido (ej. J-12345678-9 o V-123456789).',
             'rco_nombre.required'   => 'El nombre es obligatorio.',
             'rco_apellido.required' => 'El apellido es obligatorio.',
             'rco_cargo.required'    => 'El cargo comunitario es obligatorio.',
@@ -789,28 +798,28 @@ class LiderController extends Controller
             ]);
         }
 
-        $existente = \App\Models\Usuario::where('usu_cedula', trim($request->rco_cedula))->first();
+        $existente = \App\Models\Usuario::whereIn('usu_cedula', \App\Models\Usuario::variantesCedula($request->rco_cedula))->first();
         if ($existente && $existente->usu_tiene_acceso) {
             return back()->withErrors(['rco_cedula' => 'Esa cédula pertenece a un usuario con acceso al sistema.']);
         }
 
-        \DB::transaction(function () use ($request, $equipo, $lider, $cargoCatalogo) {
-            $persona = \App\Models\Usuario::firstOrCreate(
-                ['usu_cedula' => trim($request->rco_cedula)],
-                [
-                    'usu_rif'             => trim($request->rco_rif),
-                    'usu_primer_nombre'   => trim($request->rco_nombre),
-                    'usu_primer_apellido' => trim($request->rco_apellido),
-                    'usu_telefono'        => trim($request->rco_telefono),
-                    'usu_email'           => trim($request->rco_email),
-                    'usu_tiene_acceso'    => false,
-                    'usu_status'          => true,
-                    'usu_id_usu_created'  => $lider->usu_id,
-                ]
-            );
+        \DB::transaction(function () use ($request, $equipo, $lider, $cargoCatalogo, $existente) {
+            $cedFormateada = \App\Models\Usuario::formatearCedula($request->rco_cedula);
+            $rifFormateado = mb_strtoupper(trim($request->rco_rif), 'UTF-8');
+            $persona = $existente ?: \App\Models\Usuario::create([
+                'usu_cedula'          => $cedFormateada,
+                'usu_rif'             => $rifFormateado,
+                'usu_primer_nombre'   => trim($request->rco_nombre),
+                'usu_primer_apellido' => trim($request->rco_apellido),
+                'usu_telefono'        => trim($request->rco_telefono),
+                'usu_email'           => trim($request->rco_email),
+                'usu_tiene_acceso'    => false,
+                'usu_status'          => true,
+                'usu_id_usu_created'  => $lider->usu_id,
+            ]);
 
             $persona->update([
-                'usu_rif'      => trim($request->rco_rif),
+                'usu_rif'      => $rifFormateado,
                 'usu_telefono' => trim($request->rco_telefono),
                 'usu_email'    => trim($request->rco_email),
             ]);
@@ -872,7 +881,7 @@ class LiderController extends Controller
         }
 
         $request->validate([
-            'tut_cedula'                 => ['required', 'regex:/^[0-9]{6,15}$/'],
+            'tut_cedula'                 => ['required', 'regex:/^(V|E)-?[0-9]{6,10}$/i'],
             'tut_nombre'                 => 'nullable|string|max:60',
             'tut_apellido'               => 'nullable|string|max:60',
             'tut_telefono'               => 'nullable|string|max:25',
@@ -880,12 +889,12 @@ class LiderController extends Controller
             'tut_formacion_especialidad' => 'nullable|string|max:150',
         ], [
             'tut_cedula.required' => 'La cédula del tutor es obligatoria.',
-            'tut_cedula.regex'    => 'La cédula del tutor debe contener únicamente dígitos numéricos (6 a 15 dígitos).',
+            'tut_cedula.regex'    => 'La cédula del tutor debe tener formato válido (ej. V-12345678 o E-82123456).',
             'tut_email.email'     => 'El correo electrónico del tutor no es válido.',
         ]);
 
-        $cedula = trim($request->tut_cedula);
-        $usuario = \App\Models\Usuario::where('usu_cedula', $cedula)->first();
+        $cedFormateada = \App\Models\Usuario::formatearCedula($request->tut_cedula);
+        $usuario = \App\Models\Usuario::whereIn('usu_cedula', \App\Models\Usuario::variantesCedula($request->tut_cedula))->first();
 
         $esProfesorInterno = $usuario
             ? \App\Models\UsuarioRol::where('uro_id_usu', $usuario->usu_id)
@@ -910,7 +919,7 @@ class LiderController extends Controller
             $formacion = trim((string) ($request->tut_formacion_especialidad ?: $usuario?->usu_formacion_profesional));
             if (!$usuario) {
                 $usuario = \App\Models\Usuario::create([
-                    'usu_cedula'                => $cedula,
+                    'usu_cedula'                => $cedFormateada,
                     'usu_primer_nombre'         => trim($request->tut_nombre),
                     'usu_primer_apellido'       => trim($request->tut_apellido),
                     'usu_telefono'              => $request->tut_telefono ? trim($request->tut_telefono) : null,
